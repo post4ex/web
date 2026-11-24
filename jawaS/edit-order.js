@@ -352,7 +352,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateSummaryDisplay() {
         const selectedModeOption = transportTypeSelect.options[transportTypeSelect.selectedIndex];
-        const minWt = (selectedModeOption && selectedModeOption.dataset.minWt) ? parseFloat(selectedModeOption.dataset.minWt) : 0;
+        const respMinWt = (selectedCustomerDetails?.RESP_MIN_WT || 'Y').toUpperCase().trim() !== 'N';
+        const minWt = (respMinWt && selectedModeOption && selectedModeOption.dataset.minWt) ? parseFloat(selectedModeOption.dataset.minWt) : 0;
         const finalTotalChgWt = Math.max(summaryTotals.totalChgWt, minWt);
         document.getElementById('display_weight').textContent = summaryTotals.totalWgt ? summaryTotals.totalWgt.toFixed(2) : '---';
         document.getElementById('display_chg_wt').textContent = finalTotalChgWt ? finalTotalChgWt.toFixed(2) : '---';
@@ -1602,14 +1603,20 @@ function renderLastBooked(ref) {
                 }
             }
         }
-        if (selectedCustomerDetails.GST_INC === 'Y') {
+        const gstInc = (selectedCustomerDetails.GST_INC || 'E').toUpperCase().trim();
+        let total = 0;
+        if (gstInc === 'I' || gstInc === 'Y') {
             if (isWithinState) { const t = subtotal / 1.18 * 0.18; sgst = cgst = t / 2; }
             else igst = subtotal / 1.18 * 0.18;
+            total = subtotal;
+        } else if (gstInc === 'N') {
+            sgst = cgst = igst = 0;
+            total = subtotal;
         } else {
             if (isWithinState) sgst = cgst = subtotal * 0.09;
             else igst = subtotal * 0.18;
+            total = subtotal + sgst + cgst + igst;
         }
-        const total = selectedCustomerDetails.GST_INC === 'Y' ? subtotal : subtotal + sgst + cgst + igst;
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v.toFixed(2); };
         set('display_other_chg', otherCharges);
         set('display_taxable', subtotal);

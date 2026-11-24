@@ -354,7 +354,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateSummaryDisplay() {
         const selectedModeOption = transportTypeSelect.options[transportTypeSelect.selectedIndex];
-        const minWt = (selectedModeOption && selectedModeOption.dataset.minWt) ? parseFloat(selectedModeOption.dataset.minWt) : 0;
+        const respMinWt = (selectedCustomerDetails?.RESP_MIN_WT || 'Y').toUpperCase().trim() !== 'N';
+        const minWt = (respMinWt && selectedModeOption && selectedModeOption.dataset.minWt) ? parseFloat(selectedModeOption.dataset.minWt) : 0;
         const finalTotalChgWt = Math.max(summaryTotals.totalChgWt, minWt);
         document.getElementById('display_weight').textContent = summaryTotals.totalWgt ? summaryTotals.totalWgt.toFixed(2) : '---';
         document.getElementById('display_chg_wt').textContent = finalTotalChgWt ? finalTotalChgWt.toFixed(2) : '---';

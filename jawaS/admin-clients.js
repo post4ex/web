@@ -210,9 +210,23 @@ const AdminClients = (() => {
                                             </button>
                                         </div>
                                     </div>
-                                    <div class="md:col-span-4">
+                                    <div class="md:col-span-2">
                                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Default Product</label>
                                         <input name="PRODUCT" id="clientsProduct" class="form-input uppercase" placeholder="e.g. MEDICINES / APPAREL / GENERAL">
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Respect Mode Min Weight*</label>
+                                        <select name="RESP_MIN_WT" id="clientsRespMinWt" class="form-input">
+                                            <option value="Y">Y - Respect Minimum Weight (Default)</option>
+                                            <option value="N">N - No Minimum Weight (Actual Wt Only)</option>
+                                        </select>
+                                    </div>
+                                    <div class="md:col-span-2">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">20 Days Limit*</label>
+                                        <select name="20_DAYS_LIMIT" id="clients20DaysLimit" class="form-input">
+                                            <option value="Y">Y - 20 Days Limit Enforced (Default)</option>
+                                            <option value="N">N - No 20 Days Limit</option>
+                                        </select>
                                     </div>
                                 </div>
                             </div>
@@ -312,10 +326,13 @@ const AdminClients = (() => {
                                             <input name="AADHAAR" class="form-input" maxlength="12" placeholder="12-digit number">
                                         </div>
                                     </div>
-                                    <div class="flex items-center space-x-2 pt-2 md:col-span-4">
-                                        <input type="checkbox" id="clientsGstIncCheck" class="h-4 w-4 text-emerald-600 border-gray-300 rounded focus:ring-emerald-500">
-                                        <label for="clientsGstIncCheck" class="text-xs font-bold text-gray-700 uppercase tracking-wider cursor-pointer">GST Included in Tariff / Rate List?</label>
-                                        <input type="hidden" name="GST_INC" id="clientsGstInc" value="N">
+                                    <div class="md:col-span-2 pt-2">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">GST Pricing Rule*</label>
+                                        <select name="GST_INC" id="clientsGstInc" class="form-input">
+                                            <option value="E">Exclusive (Tax Added)</option>
+                                            <option value="I">Inclusive (Rates Include Tax)</option>
+                                            <option value="N">None (No GST / 0%)</option>
+                                        </select>
                                     </div>
                                 </div>
                             </div>
@@ -935,9 +952,17 @@ const AdminClients = (() => {
                             <span class="block text-xs font-semibold text-gray-500">B2B2C Code</span>
                             <span class="font-mono text-gray-900">${c.B2B2C_CODE || '—'}</span>
                         </div>
-                        <div class="col-span-2">
+                        <div>
                             <span class="block text-xs font-semibold text-gray-500">Default Product</span>
                             <span class="font-semibold text-gray-900">${c.PRODUCT || '—'}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500">Mode Min Weight</span>
+                            <span class="px-2 py-0.5 text-xs rounded font-semibold ${c.RESP_MIN_WT === 'N' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${c.RESP_MIN_WT === 'N' ? 'N - Disabled' : 'Y - Enforced'}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500">20 Days Limit</span>
+                            <span class="px-2 py-0.5 text-xs rounded font-semibold ${c['20_DAYS_LIMIT'] === 'N' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${c['20_DAYS_LIMIT'] === 'N' ? 'N - Disabled' : 'Y - Enforced'}</span>
                         </div>
                     </div>
                 </div>
@@ -1005,7 +1030,7 @@ const AdminClients = (() => {
                         </div>
                         <div>
                             <span class="block text-xs font-semibold text-gray-500">GST Pricing Rule</span>
-                            <span class="px-2 py-0.5 text-xs rounded font-semibold ${c.GST_INC === 'Y' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'}">${c.GST_INC === 'Y' ? 'Inclusive (Rates Include Tax)' : 'Exclusive (Tax Added)'}</span>
+                            <span class="px-2 py-0.5 text-xs rounded font-semibold ${c.GST_INC === 'I' || c.GST_INC === 'Y' ? 'bg-emerald-100 text-emerald-800' : c.GST_INC === 'N' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-700'}">${c.GST_INC === 'I' || c.GST_INC === 'Y' ? 'Inclusive (Rates Include Tax)' : c.GST_INC === 'N' ? 'None (No GST / 0%)' : 'Exclusive (Tax Added)'}</span>
                         </div>
                         <div>
                             <span class="block text-xs font-semibold text-gray-500">PAN</span>
@@ -1141,8 +1166,9 @@ const AdminClients = (() => {
         const inputs = form.querySelectorAll('[name]');
         Object.entries(c).forEach(([k, v]) => {
             if (k === 'GST_INC') {
-                document.getElementById('clientsGstIncCheck').checked = v === 'Y';
-                document.getElementById('clientsGstInc').value = v || 'N';
+                const gstVal = v === 'Y' ? 'I' : (v || 'E');
+                const el = document.getElementById('clientsGstInc');
+                if (el) el.value = gstVal;
                 return;
             }
             if (k === 'WP_ALERTS') {
@@ -1232,7 +1258,7 @@ const AdminClients = (() => {
         setVal('BILL_CYCLE', 'M');
         setVal('MAX_USERS_ALLOWED', '1');
         setVal('MAX_LOGINS_PER_USER', '1');
-        setVal('GST_INC', 'N');
+        setVal('GST_INC', 'E');
         setVal('B2B_TYPE', 'CLIENT');
         setVal('STATUS', 'ACTIVE');
         setVal('RATE_LIST', 'STANDARD');
@@ -1241,9 +1267,9 @@ const AdminClients = (() => {
         setVal('B2B2C_TYPE', '');
         setVal('B2B2C_CODE', '');
         setVal('PRODUCT', '');
+        setVal('RESP_MIN_WT', 'Y');
+        setVal('20_DAYS_LIMIT', 'Y');
 
-        const gstCheck = document.getElementById('clientsGstIncCheck');
-        if (gstCheck) gstCheck.checked = false;
 
         const codeEl = document.getElementById('clientsCode');
         codeEl.readOnly = false;
@@ -1312,7 +1338,7 @@ const AdminClients = (() => {
         const form = document.getElementById('clientsForm');
         if (!_validateForm(form)) return;
         // uppercase code and tax fields
-        ['CODE', 'BRANCH', 'GSTIN', 'PAN', 'CODE_STATE', 'B2B2C_CODE', 'PRODUCT'].forEach(n => {
+        ['CODE', 'BRANCH', 'GSTIN', 'PAN', 'CODE_STATE', 'B2B2C_CODE', 'PRODUCT', 'RESP_MIN_WT', '20_DAYS_LIMIT'].forEach(n => {
             const el = form.querySelector(`[name="${n}"]`);
             if (el && el.value) el.value = el.value.trim().toUpperCase();
         });
@@ -1745,9 +1771,6 @@ const AdminClients = (() => {
             if (!document.getElementById('clientsTabRates').disabled) _switchTab('rates');
         });
 
-        document.getElementById('clientsGstIncCheck').addEventListener('change', e => {
-            document.getElementById('clientsGstInc').value = e.target.checked ? 'Y' : 'N';
-        });
 
         document.getElementById('clientsEditBtn').addEventListener('click', _switchToEdit);
         document.getElementById('clientsDeleteBtn').addEventListener('click', _showDeleteConfirm);
