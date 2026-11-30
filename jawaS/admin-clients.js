@@ -346,7 +346,7 @@ const AdminClients = (() => {
                                     </div>
                                     <span class="text-xs text-amber-600 font-medium bg-amber-50 px-2 py-0.5 rounded">Risk Management</span>
                                 </div>
-                                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                                     <div>
                                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Credit Limit (₹)*</label>
                                         <input type="number" step="any" min="0" name="CREDIT_LIMIT" class="form-input" placeholder="0 (0 = Prepaid / Unrestricted)">
@@ -370,6 +370,11 @@ const AdminClients = (() => {
                                             <option value="E">Every Order</option>
                                         </select>
                                         <span class="text-[11px] text-gray-400 mt-1 block">Frequency of invoice generation &amp; billing statements.</span>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Unpaid Bill Limit</label>
+                                        <input type="number" step="1" min="0" name="UNPAID_BILL_LIMIT" id="clientsUnpaidBillLimit" class="form-input" placeholder="e.g., 0, 1, 2, 3">
+                                        <span class="text-[11px] text-gray-400 mt-1 block">Max allowed unpaid bills (0 = no restriction).</span>
                                     </div>
                                 </div>
                                 <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs text-amber-800 flex items-center gap-2">
@@ -875,7 +880,9 @@ const AdminClients = (() => {
                             <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             Credit Policy &amp; Live Ledger Exposure
                         </h4>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-[11px] px-2 py-0.5 rounded font-bold border ${(c.LOCK_STATUS && c.LOCK_STATUS !== 'ACTIVE') ? 'bg-red-100 text-red-700 border-red-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200'}">Lock: ${c.LOCK_STATUS || 'ACTIVE'}</span>
+                            <span class="text-[11px] bg-white px-2 py-0.5 rounded border border-gray-200 text-gray-600 font-medium">Unpaid Bills: <strong class="text-gray-900">${c.UNPAID_BILLS_COUNT ?? 0}</strong>${c.OLDEST_UNPAID_DAYS > 0 ? ` (${c.OLDEST_UNPAID_DAYS}d)` : ''}</span>
                             <span class="text-[11px] bg-white px-2 py-0.5 rounded border border-gray-200 text-gray-600 font-medium">Consignees: <strong class="text-gray-900">${b2b2cCount}</strong></span>
                             <span class="text-[11px] bg-white px-2 py-0.5 rounded border border-gray-200 text-gray-600 font-medium">Users: <strong class="text-gray-900">${usersCount}</strong></span>
                             <span class="text-[11px] bg-white px-2 py-0.5 rounded border border-gray-200 text-gray-600 font-medium">Orders: <strong class="text-gray-900">${ordersCount}</strong></span>
@@ -1053,6 +1060,10 @@ const AdminClients = (() => {
                         <div>
                             <span class="block text-xs font-semibold text-gray-500">Bill Cycle</span>
                             <span class="font-bold text-gray-800">${billCycleLabel}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500">Unpaid Bill Limit</span>
+                            <span class="font-bold text-gray-800">${c.UNPAID_BILL_LIMIT != null && c.UNPAID_BILL_LIMIT !== '' ? c.UNPAID_BILL_LIMIT : '0'}</span>
                         </div>
                         <div>
                             <span class="block text-xs font-semibold text-gray-500">Fuel Surcharge</span>
@@ -1258,6 +1269,7 @@ const AdminClients = (() => {
         setVal('BILL_CYCLE', 'M');
         setVal('MAX_USERS_ALLOWED', '1');
         setVal('MAX_LOGINS_PER_USER', '1');
+        setVal('UNPAID_BILL_LIMIT', '0');
         setVal('GST_INC', 'E');
         setVal('B2B_TYPE', 'CLIENT');
         setVal('STATUS', 'ACTIVE');
@@ -1298,6 +1310,7 @@ const AdminClients = (() => {
         'CREDIT_LIMIT': [v => v === '' || v == null || (window.InputValidator?.nonNegative ? window.InputValidator.nonNegative(v) : parseFloat(v) >= 0), 'Credit limit must be >= 0'],
         'MAX_USERS_ALLOWED': [v => v === '' || v == null || parseInt(v) > 0, 'Max users must be > 0'],
         'MAX_LOGINS_PER_USER': [v => v === '' || v == null || parseInt(v) > 0, 'Max logins must be > 0'],
+        'UNPAID_BILL_LIMIT': [v => v === '' || v == null || (/^\d+$/.test(v) && parseInt(v, 10) >= 0), 'Unpaid bill limit must be a non-negative integer (0, 1, 2...)'],
     };
 
     function _showFieldError(input, msg) {
@@ -1875,6 +1888,24 @@ const AdminClients = (() => {
                 _selectClient(_currentCode);
             }
         });
+        // Always fetch live SQLite-enriched B2B metrics (Billed/Unbilled/Unpaid/Lock/Crossover)
+        if (typeof callApi === 'function') {
+            callApi('/api/getData?collection=B2B', {}, 'GET').then(res => {
+                if (res?.status === 'success' && res.data) {
+                    _allCustomers = res.data;
+                    _renderList(_allCustomers);
+                    const editEl = document.getElementById('clientsEditContainer');
+                    const isEditing = (editEl && !editEl.classList.contains('hidden')) || _mode === 'edit' || _mode === 'add';
+                    if (!isEditing) {
+                        if (_mode === 'view' && _currentCode && _allCustomers[_currentCode]) {
+                            _renderView(_allCustomers[_currentCode]);
+                        } else if (_mode === 'overview') {
+                            _showB2bOverview();
+                        }
+                    }
+                }
+            }).catch(() => {});
+        }
     }
 
     window.addEventListener('appDataRefreshed', e => {

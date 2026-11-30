@@ -115,6 +115,8 @@ const VaultBilling = (() => {
 
         const invNum     = inv.INV_NUMBER || 'N/A';
         const invDate    = inv.INVOICE_DATE ? _fmt(inv.INVOICE_DATE) : 'N/A';
+        const isBillOfSupply = (b2b?.GST_INC === 'N') || String(invNum).toUpperCase().startsWith('BOS-');
+        const docTitle = isBillOfSupply ? 'Bill of Supply' : 'Tax Invoice';
         const branchName = branch?.BRANCH_NAME || inv.BRANCH || 'POST4EX LOGISTICS';
         const branchAddress = branch?.BRANCH_ADDRESS || '';
         const branchCity = branch?.BRANCH_CITY || 'Dehradun';
@@ -221,13 +223,13 @@ const VaultBilling = (() => {
         <html>
         <head>
             <meta charset="UTF-8">
-            <title>Tax Invoice - ${invNum}</title>
+            <title>${docTitle} - ${invNum}</title>
             <style>${css}</style>
         </head>
         <body>
             <div class="tally-wrap">
                 <div class="tally-header">
-                    <div class="tally-title">Tax Invoice</div>
+                    <div class="tally-title">${docTitle}</div>
                     <div class="tally-subtitle">(ORIGINAL FOR RECIPIENT)</div>
                 </div>
 
@@ -631,7 +633,7 @@ const VaultBilling = (() => {
         </head>
         <body>
             <table>
-                <tr><td colspan="25" class="title-row">${branchName} — TAX INVOICE ANNEXURE</td></tr>
+                <tr><td colspan="25" class="title-row">${branchName} — ${((b2b?.GST_INC === 'N') || String(invNum).toUpperCase().startsWith('BOS-')) ? 'BILL OF SUPPLY ANNEXURE' : 'TAX INVOICE ANNEXURE'}</td></tr>
                 <tr>
                     <td colspan="4" class="meta-lbl">Invoice Number:</td>
                     <td colspan="8" class="meta-val" style="mso-number-format:'\\@';">${invNum}</td>
@@ -1639,7 +1641,7 @@ const VaultBilling = (() => {
                             <i class="fa-solid fa-file-invoice text-sm"></i>
                         </div>
                         <div>
-                            <h3 class="text-base font-bold text-gray-900 leading-tight">Generate Tax Invoice</h3>
+                            <h3 class="text-base font-bold text-gray-900 leading-tight">${b2b?.GST_INC === 'N' ? 'Generate Bill of Supply' : 'Generate Tax Invoice'}</h3>
                             <p class="text-xs text-gray-500 font-medium">${_escapeHtml(clientName)} &middot; <span class="font-mono text-indigo-600 font-bold">${_escapeHtml(inv.INVOICE_ID || 'N/A')}</span></p>
                         </div>
                     </div>

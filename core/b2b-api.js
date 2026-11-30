@@ -51,7 +51,7 @@ async function b2bVerifyOtp(code, action, otp) {
 async function b2bWrite(data, recordId = null, writeToken = '') {
     const explicit = {};
     ['GSTIN', 'PAN', 'AADHAAR', 'CREDIT_LIMIT', 'CROSS_LIMIT', 'MAX_USERS_ALLOWED',
-     'MAX_LOGINS_PER_USER', 'SUBSCRIPTION_TYPE', 'B2B2C_TYPE', 'B2B2C_CODE', 'PRODUCT', 'GST_INC', 'RESP_MIN_WT', '20_DAYS_LIMIT'].forEach(f => {
+     'MAX_LOGINS_PER_USER', 'UNPAID_BILL_LIMIT', 'SUBSCRIPTION_TYPE', 'B2B2C_TYPE', 'B2B2C_CODE', 'PRODUCT', 'GST_INC', 'RESP_MIN_WT', '20_DAYS_LIMIT'].forEach(f => {
         if (data[f] !== undefined && data[f] !== null && data[f] !== '') explicit[f] = data[f];
     });
     return _b2bFetch('/api/writeB2B', {

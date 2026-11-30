@@ -302,6 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const element = document.getElementById(`display_${key}`);
             if (element) element.textContent = charges[key];
         }
+        _applyBookingLockUI();
         // Auto-save to CALC_HISTORY on Calculator page
         if (document.getElementById('calcHistoryList') && window.appDB) {
             if (!currentCalcUid) currentCalcUid = 'CALC_' + Date.now();
@@ -598,6 +599,62 @@ document.addEventListener('DOMContentLoaded', () => {
         if (expressOption) transportTypeSelect.value = expressOption.value;
         updateDisplayTables();
         checkMainDetailsAndToggleInputs();
+        _applyBookingLockUI();
+    }
+
+    function _getClientBookingLockReason(newOrderTotal = 0) {
+        if (!selectedCustomerDetails || !selectedCustomerDetails.CODE) return '';
+        const c = selectedCustomerDetails;
+        const masterStatus = String(c.STATUS || 'ACTIVE').trim().toUpperCase();
+        if (['BLOCKED', 'INACTIVE', 'DISCONTINUED', 'DELETED'].includes(masterStatus)) {
+            return `Account '${c.CODE}' is ${masterStatus}. New order booking is disabled.`;
+        }
+        if (String(c['20_DAYS_LIMIT'] || 'N').trim().toUpperCase() === 'Y' && Number(c.OLDEST_UNPAID_DAYS || 0) > 20) {
+            return `20-Days Limit Exceeded: Oldest unpaid bill is ${c.OLDEST_UNPAID_DAYS} days old.`;
+        }
+        const unpaidLimit = parseInt(c.UNPAID_BILL_LIMIT || 0, 10);
+        const unpaidCount = parseInt(c.UNPAID_BILLS_COUNT || 0, 10);
+        if (unpaidLimit > 0 && unpaidCount >= unpaidLimit) {
+            return `Unpaid Bill Limit Reached: ${unpaidCount} open bill(s) / Limit ${unpaidLimit}.`;
+        }
+        const creditLimit = parseFloat(c.CREDIT_LIMIT || 0);
+        const crossAllowed = ['yes', 'y'].includes(String(c.CROSS_LIMIT || '').trim().toLowerCase());
+        const exposure = parseFloat(c.USED_LIMIT || 0) + parseFloat(newOrderTotal || 0);
+        if (creditLimit > 0 && !crossAllowed && exposure > creditLimit) {
+            return `Credit Limit Crossed: Exposure ₹${exposure.toLocaleString('en-IN')} exceeds Limit ₹${creditLimit.toLocaleString('en-IN')}.`;
+        }
+        if (c.LOCK_STATUS && c.LOCK_STATUS !== 'ACTIVE') {
+            return (Array.isArray(c.LOCK_REASONS) && c.LOCK_REASONS[0]) || `Booking locked (${c.LOCK_STATUS}).`;
+        }
+        return '';
+    }
+
+    function _applyBookingLockUI() {
+        if (editOrderRef || !bookButton || !bookingMessage) return;
+        const orderTotal = parseFloat(document.getElementById('display_total')?.textContent) || 0;
+        const reason = _getClientBookingLockReason(orderTotal);
+        if (reason) {
+            if (!editOrderRef) {
+            const currentTotal = parseFloat(document.getElementById('display_total')?.textContent) || 0;
+            const lockReason = _getClientBookingLockReason(currentTotal);
+            if (lockReason) {
+                bookingMessage.textContent = lockReason;
+                bookingMessage.className = 'p-2 text-sm text-center rounded-md mt-2 text-red-700 bg-red-100 font-semibold';
+                return;
+            }
+        }
+        bookButton.disabled = true;
+            bookButton.classList.add('opacity-50', 'cursor-not-allowed');
+            bookingMessage.textContent = reason;
+            bookingMessage.className = 'p-2 text-sm text-center rounded-md mt-2 text-red-700 bg-red-100 font-semibold';
+        } else {
+            bookButton.disabled = false;
+            bookButton.classList.remove('opacity-50', 'cursor-not-allowed');
+            if (bookingMessage.className.includes('bg-red-100')) {
+                bookingMessage.textContent = '';
+                bookingMessage.className = 'p-2 text-sm text-center rounded-md mt-2';
+            }
+        }
     }
 
     function displayContactDetails(contact, displayElement) {
@@ -1487,6 +1544,15 @@ function renderLastBooked(ref) {
             bookingMessage.textContent = 'Please fill all required fields (Customer, Sender, Receiver, Mode, Carrier) and add at least one box or product.';
             bookingMessage.className = 'p-2 text-sm text-center rounded-md mt-2 text-red-700 bg-red-100';
             return;
+        }
+        if (!editOrderRef) {
+            const currentTotal = parseFloat(document.getElementById('display_total')?.textContent) || 0;
+            const lockReason = _getClientBookingLockReason(currentTotal);
+            if (lockReason) {
+                bookingMessage.textContent = lockReason;
+                bookingMessage.className = 'p-2 text-sm text-center rounded-md mt-2 text-red-700 bg-red-100 font-semibold';
+                return;
+            }
         }
         bookButton.disabled = true;
         if (editOrderRef) {
