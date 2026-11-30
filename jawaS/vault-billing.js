@@ -102,6 +102,21 @@ const VaultBilling = (() => {
         }
     }
 
+    function _normalizeInvoiceTax(b2b, branch, invNum, cgst, sgst, igst) {
+        const isExempt = (b2b?.GST_INC === 'N') || String(invNum || '').toUpperCase().startsWith('BOS-');
+        if (isExempt) return { cgst: 0, sgst: 0, igst: 0 };
+        const totalTax = (+cgst || 0) + (+sgst || 0) + (+igst || 0);
+        if (totalTax <= 0) return { cgst: 0, sgst: 0, igst: 0 };
+        const cState = String(b2b?.CODE_STATE || b2b?.GST_CODE || '').trim();
+        const bState = String(branch?.CODE_STATE || branch?.GST_CODE || '05').trim();
+        const isInterstate = Boolean(cState && bState && cState !== bState);
+        if (isInterstate) {
+            return { cgst: 0, sgst: 0, igst: +totalTax.toFixed(2) };
+        }
+        const half = +(totalTax / 2).toFixed(2);
+        return { cgst: half, sgst: +(totalTax - half).toFixed(2), igst: 0 };
+    }
+
     // ── Print Invoice (Tally/GST Tax Invoice Compliant) ───────────────────────
     function _print(inv, shipments, b2b, branch) {
         shipments = _sortShipmentsByDate(shipments);
@@ -144,6 +159,7 @@ const VaultBilling = (() => {
             tPiecs+=parseInt(s.PIECS||0, 10); tChgWt+=+s.CHG_WT||0;
         });
 
+        ({ cgst: tCgst, sgst: tSgst, igst: tIgst } = _normalizeInvoiceTax(b2b, branch, invNum, tCgst, tSgst, tIgst));
         const grandTotal = inv.TOTAL || tTotal;
 
         function numToWords(n) {
@@ -614,6 +630,7 @@ const VaultBilling = (() => {
             </tr>`;
         }).join('');
 
+        ({ cgst: tCgst, sgst: tSgst, igst: tIgst } = _normalizeInvoiceTax(b2b, branch, invNum, tCgst, tSgst, tIgst));
         const grandTotal = inv.TOTAL || tTotal;
 
         const xlsHtml = `
@@ -1623,6 +1640,7 @@ const VaultBilling = (() => {
             tChgWt  += +s.CHG_WT || 0;
         });
 
+        ({ cgst: tCgst, sgst: tSgst, igst: tIgst } = _normalizeInvoiceTax(b2b, branch, inv.INV_NUMBER || '', tCgst, tSgst, tIgst));
         const otherCharges = tFuel + tCod + tTopay + tFov + tEway + tAwb + tPack + tDev;
         const totalTax = tSgst + tCgst + tIgst;
         const grandTotal = inv.TOTAL || tTotal;
