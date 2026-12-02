@@ -195,6 +195,7 @@
         #preview-canvas { display:none; }
         #selection-canvas { position:absolute; top:0; left:0; display:none; z-index:10; }
         #status-bar.error { color:#dc3545; font-weight:bold; }
+        #bookingMessage:empty { display:none; }
         .scroller-img {
             height: 100%;
             width: 70px;
@@ -589,6 +590,29 @@
                             <button id="book_button" type="button" class="btn flex-grow">
                                 Book
                             </button>
+                        </div>
+                        <!-- Additional Options Checkboxes -->
+                        <div class="flex border border-gray-400 p-2">
+                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                                <input id="opt_fright_zero" type="checkbox" name="booking_options" value="fright_zero" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500" checked>
+                                <span class="text-sm text-gray-700">FrightZero</span>
+                            </label>
+                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                                <input id="opt_consignor" type="checkbox" name="booking_options" value="consignor" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500" checked>
+                                <span class="text-sm text-gray-700">Consignor</span>
+                            </label>
+                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                                <input id="opt_consignee" type="checkbox" name="booking_options" value="consignee" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
+                                <span class="text-sm text-gray-700">Consignee</span>
+                            </label>
+                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                                <input id="opt_client" type="checkbox" name="booking_options" value="client" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
+                                <span class="text-sm text-gray-700">Client</span>
+                            </label>
+                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                                <input id="opt_groups" type="checkbox" name="booking_options" value="groups" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500" checked>
+                                <span class="text-sm text-gray-700">Groups</span>
+                            </label>
                         </div>
                         <!-- Inline Message Display Area -->
                         <div id="bookingMessage" class="p-2 text-sm text-center rounded-md mt-2"></div>
@@ -1033,6 +1057,20 @@
             [topayCb, codCb, fovCb].forEach(cb => cb.addEventListener('change', () => {
                 if (cb.checked) doxCb.checked = false;
             }));
+            topayCb.addEventListener('change', () => {
+                if (topayCb.checked) {
+                    const fz = document.getElementById('opt_fright_zero');
+                    const ce = document.getElementById('opt_consignee');
+                    if (fz) fz.checked = false;
+                    if (ce) ce.checked = true;
+                }
+            });
+            codCb.addEventListener('change', () => {
+                if (codCb.checked) {
+                    const ce = document.getElementById('opt_consignee');
+                    if (ce) ce.checked = true;
+                }
+            });
 
             // --- DOX MODE ---
             const DOX_SIZES = {

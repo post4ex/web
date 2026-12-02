@@ -65,7 +65,7 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
         TOTAL:          cleanValue(document.getElementById('display_total').textContent, 'float'),
     };
 
-    return {
+    const payload = {
         order: orderData,
         multibox: consignmentBoxes.map(box => ({
             WEIGHT:  box.actualWeight,
@@ -83,6 +83,23 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
                 EWAY_IF:    p.ewayBill || ''
             }))
     };
+
+    const optFrightZero = document.getElementById('opt_fright_zero');
+    const optClient     = document.getElementById('opt_client');
+    const optGroups     = document.getElementById('opt_groups');
+    const optConsignor  = document.getElementById('opt_consignor');
+    const optConsignee  = document.getElementById('opt_consignee');
+    const notify = {};
+    if (optFrightZero) notify.fright_zero = optFrightZero.checked;
+    if (optClient)     notify.client      = optClient.checked;
+    if (optGroups)     notify.groups      = optGroups.checked;
+    if (optConsignor)  notify.consignor   = optConsignor.checked;
+    if (optConsignee)  notify.consignee   = optConsignee.checked;
+    if (Object.keys(notify).length > 0) {
+        payload.notify = notify;
+    }
+
+    return payload;
 }
 
 async function submitBookOrder(payload) {
