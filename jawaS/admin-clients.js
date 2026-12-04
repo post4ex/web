@@ -638,7 +638,7 @@ const AdminClients = (() => {
         if (!wrap) return;
         if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
         try {
-            if (!_wpGroups) {
+            if (!_wpGroups || !_wpGroups.length) {
                 const res = await callApi('/api/wpGroups', {}, 'GET');
                 _wpGroups = res.groups || [];
             }
@@ -652,7 +652,15 @@ const AdminClients = (() => {
                 : '<span class="text-xs text-gray-400 col-span-full">No groups found</span>';
             wrap.classList.remove('hidden');
             if (status) status.textContent = `(${_wpGroups.length} groups)`;
-            if (btn) btn.classList.add('hidden');
+            if (btn) {
+                if (_wpGroups.length) {
+                    btn.classList.add('hidden');
+                } else {
+                    btn.disabled = false;
+                    btn.textContent = 'Retry';
+                    btn.classList.remove('hidden');
+                }
+            }
         } catch {
             if (status) status.textContent = '(failed to load)';
             if (btn) { btn.disabled = false; btn.textContent = 'Retry'; }
