@@ -229,6 +229,12 @@ const AdminClients = (() => {
                                         </select>
                                     </div>
                                 </div>
+                                <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-indigo-50">
+                                    <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="1">
+                                        <span>Update Section 1</span>
+                                        <div class="spinner hidden w-3.5 h-3.5"></div>
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- SECTION 2: Address, Contact & Communication -->
@@ -294,6 +300,12 @@ const AdminClients = (() => {
                                         </div>
                                     </div>
                                 </div>
+                                <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-blue-50">
+                                    <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="2">
+                                        <span>Update Section 2</span>
+                                        <div class="spinner hidden w-3.5 h-3.5"></div>
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- SECTION 3: Statutory & GST Compliance -->
@@ -334,6 +346,12 @@ const AdminClients = (() => {
                                             <option value="N">None (No GST / 0%)</option>
                                         </select>
                                     </div>
+                                </div>
+                                <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-emerald-50">
+                                    <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="3">
+                                        <span>Update Section 3</span>
+                                        <div class="spinner hidden w-3.5 h-3.5"></div>
+                                    </button>
                                 </div>
                             </div>
 
@@ -380,6 +398,12 @@ const AdminClients = (() => {
                                 <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs text-amber-800 flex items-center gap-2">
                                     <svg class="w-4 h-4 text-amber-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                     <span><strong>Double-Entry Ledger Binding:</strong> Client is managed under Control Account <code>1010 - Trade Debtors (AR)</code>. Dynamic exposure balances are calculated in real time from posted ledger vouchers &amp; pending orders.</span>
+                                </div>
+                                <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-amber-50">
+                                    <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="4">
+                                        <span>Update Section 4</span>
+                                        <div class="spinner hidden w-3.5 h-3.5"></div>
+                                    </button>
                                 </div>
                             </div>
 
@@ -434,6 +458,12 @@ const AdminClients = (() => {
                                         <input type="number" step="any" min="0" name="PCT_FOV_IF" class="form-input" placeholder="e.g., 0.02">
                                     </div>
                                 </div>
+                                <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-purple-50">
+                                    <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="5">
+                                        <span>Update Section 5</span>
+                                        <div class="spinner hidden w-3.5 h-3.5"></div>
+                                    </button>
+                                </div>
                             </div>
 
                             <!-- SECTION 6: Platform Quotas & Access Controls -->
@@ -465,6 +495,12 @@ const AdminClients = (() => {
                                         <input type="number" min="1" name="MAX_LOGINS_PER_USER" class="form-input" placeholder="e.g., 3">
                                         <span class="text-[11px] text-gray-400 mt-1 block">Concurrent active sessions allowed per account.</span>
                                     </div>
+                                </div>
+                                <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-slate-100">
+                                    <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="6">
+                                        <span>Update Section 6</span>
+                                        <div class="spinner hidden w-3.5 h-3.5"></div>
+                                    </button>
                                 </div>
                             </div>
 
@@ -1232,8 +1268,9 @@ const AdminClients = (() => {
         const codeEl = document.getElementById('clientsCode');
         codeEl.value    = _currentCode;
         codeEl.readOnly = true;
-        document.getElementById('clientsSubmitText').textContent = 'Update Customer';
+        document.getElementById('clientsSubmitText').textContent = 'Update All';
         document.getElementById('clientsCancelBtn').classList.remove('hidden');
+        document.querySelectorAll('#clientsForm .clients-section-footer').forEach(el => el.classList.remove('hidden'));
 
         // enable rates tab
         const ratesTab = document.getElementById('clientsTabRates');
@@ -1251,6 +1288,7 @@ const AdminClients = (() => {
         document.getElementById('clientsEditContainer').classList.remove('hidden');
         document.getElementById('clientsMsg').classList.add('hidden');
         document.getElementById('clientsFormTitle').textContent = 'New Client';
+        document.querySelectorAll('#clientsForm .clients-section-footer').forEach(el => el.classList.add('hidden'));
         
         const form = document.getElementById('clientsForm');
         form.reset();
@@ -1353,17 +1391,20 @@ const AdminClients = (() => {
         return valid;
     }
 
-    // ── Form submit ───────────────────────────────────────────────────────────
-    async function _handleSubmit(e) {
-        e.preventDefault();
-        const form = document.getElementById('clientsForm');
-        if (!_validateForm(form)) return;
-        // uppercase code and tax fields
+    const SECTION_FIELDS = {
+        1: ['B2B_NAME', 'BRANCH', 'B2B_TYPE', 'STATUS', 'RATE_LIST', 'B2B2C_TYPE', 'B2B2C_CODE', 'PRODUCT', 'RESP_MIN_WT', '20_DAYS_LIMIT'],
+        2: ['MOBILE_NUMBER', 'EMAIL', 'B2B_ADDRESS', 'B2B_LANDMARK', 'B2B_PINCODE', 'B2B_CITY', 'B2B_STATE', 'CODE_STATE', 'WP_ALERTS', 'WP_GROUP'],
+        3: ['GST_CODE', 'GSTIN', 'PAN', 'AADHAAR', 'GST_INC'],
+        4: ['CREDIT_LIMIT', 'CROSS_LIMIT', 'BILL_CYCLE', 'UNPAID_BILL_LIMIT'],
+        5: ['FUEL_CHARGES', 'DEV_CHARGES', 'AWB_CHARGES', 'PACKING_CHARGES', 'CLEARING_CHG', 'WEIGHT_CHANGE', 'EWAY_IF', 'PCT_TOPAY_IF', 'PCT_COD_IF', 'PCT_FOV_IF'],
+        6: ['SUBSCRIPTION_TYPE', 'MAX_USERS_ALLOWED', 'MAX_LOGINS_PER_USER'],
+    };
+
+    function _collectFormData(form) {
         ['CODE', 'BRANCH', 'GSTIN', 'PAN', 'CODE_STATE', 'B2B2C_CODE', 'PRODUCT', 'RESP_MIN_WT', '20_DAYS_LIMIT'].forEach(n => {
             const el = form.querySelector(`[name="${n}"]`);
             if (el && el.value) el.value = el.value.trim().toUpperCase();
         });
-        // Title-case names and addresses
         ['B2B_NAME', 'B2B_ADDRESS', 'B2B_LANDMARK', 'B2B_CITY', 'B2B_STATE'].forEach(n => {
             const el = form.querySelector(`[name="${n}"]`);
             if (el && el.value) {
@@ -1378,21 +1419,71 @@ const AdminClients = (() => {
                 data[k] = v || '';
             }
         });
-        // combine country code + number into MOBILE_NUMBER — no hyphen
         const cc  = (data.MOBILE_CC  || '91').trim();
         const num = (data.MOBILE_NUM || '').trim();
         data.MOBILE_NUMBER = num ? `${cc}${num}` : '';
         delete data.MOBILE_CC;
         delete data.MOBILE_NUM;
-        // numeric admin fields
-        ['CREDIT_LIMIT'].forEach(f => { if (data[f] !== '') data[f] = parseFloat(data[f]) || 0; });
-        ['MAX_USERS_ALLOWED', 'MAX_LOGINS_PER_USER'].forEach(f => { if (data[f] !== '') data[f] = parseInt(data[f]) || null; });
-        // WP_ALERTS: comma-string → array
+        ['CREDIT_LIMIT', 'AWB_CHARGES', 'PACKING_CHARGES', 'CLEARING_CHG', 'WEIGHT_CHANGE', 'EWAY_IF', 'UNPAID_BILL_LIMIT'].forEach(f => {
+            if (data[f] !== '') data[f] = parseFloat(data[f]) || 0;
+        });
+        ['MAX_USERS_ALLOWED', 'MAX_LOGINS_PER_USER'].forEach(f => {
+            if (data[f] !== '') data[f] = parseInt(data[f]) || null;
+        });
         data.WP_ALERTS = data.WP_ALERTS
             ? data.WP_ALERTS.split(',').map(s => s.trim()).filter(Boolean)
             : [];
-        // WP_GROUP: checked checkboxes → array of ids
         data.WP_GROUP = _getSelectedWpGroups();
+        return data;
+    }
+
+    async function _handleSectionUpdate(sectionNum, btn) {
+        if (!_isUpdate || !_currentCode) return;
+        const form = document.getElementById('clientsForm');
+        const fields = SECTION_FIELDS[sectionNum] || [];
+        if (!fields.length) return;
+        if (sectionNum === 1 && !_validateForm(form)) return;
+
+        const allData = _collectFormData(form);
+        const existing = _allCustomers[_currentCode] || {};
+        const sectionData = {
+            CODE: _currentCode,
+            BRANCH: existing.BRANCH || '',
+            STATUS: existing.STATUS || 'ACTIVE',
+            RATE_LIST: existing.RATE_LIST || 'STANDARD',
+        };
+        fields.forEach(f => { sectionData[f] = allData[f]; });
+
+        const spinner = btn.querySelector('.spinner');
+        try {
+            const writeToken = await _requestOtp(_currentCode, 'update_client');
+            btn.disabled = true;
+            if (spinner) spinner.classList.remove('hidden');
+            const res = await b2bWrite(sectionData, _currentCode, writeToken);
+            const saved = res?.record || sectionData;
+            _allCustomers[_currentCode] = { ...existing, ...saved, CODE: _currentCode };
+            if (window.appDB && window.appDB.db) {
+                window.appDB.bulkMerge({ 'B2B': { [_currentCode]: _allCustomers[_currentCode] } }).catch(() => {});
+            }
+            _renderList(_allCustomers);
+            _msg(`Section ${sectionNum} updated successfully.`, 'success');
+            if (typeof showNotification === 'function') {
+                showNotification(`✅ Section ${sectionNum} updated for ${_currentCode}`, 'success');
+            }
+        } catch (err) {
+            if (err.message !== 'cancelled') _msg(err.message, 'error');
+        } finally {
+            btn.disabled = false;
+            if (spinner) spinner.classList.add('hidden');
+        }
+    }
+
+    // ── Form submit ───────────────────────────────────────────────────────────
+    async function _handleSubmit(e) {
+        e.preventDefault();
+        const form = document.getElementById('clientsForm');
+        if (!_validateForm(form)) return;
+        const data = _collectFormData(form);
 
         const btn = document.getElementById('clientsSubmitBtn');
         const spinner = document.getElementById('clientsSubmitSpinner');
@@ -1809,6 +1900,9 @@ const AdminClients = (() => {
             }
         });
         document.getElementById('clientsForm').addEventListener('submit', _handleSubmit);
+        document.querySelectorAll('#clientsForm .clients-section-update-btn').forEach(btn => {
+            btn.addEventListener('click', () => _handleSectionUpdate(Number(btn.dataset.section), btn));
+        });
         // clear validation errors on input
         document.getElementById('clientsForm').addEventListener('input', e => {
             if (e.target.classList.contains('border-red-500')) {
