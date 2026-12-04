@@ -1722,6 +1722,24 @@ const VaultBilling = (() => {
                         </p>
                     </div>
 
+                    <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                        <span class="block text-xs font-bold text-gray-700 mb-2">Send Bill To:</span>
+                        <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-gray-800">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input id="vbCloseSendClient" type="checkbox" checked class="rounded border-gray-300 text-emerald-600">
+                                <span><i class="fa-brands fa-whatsapp text-emerald-600 mr-0.5"></i> Client</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input id="vbCloseSendGroup" type="checkbox" class="rounded border-gray-300 text-emerald-600">
+                                <span><i class="fa-solid fa-users text-indigo-600 mr-0.5"></i> Group</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input id="vbCloseSendMail" type="checkbox" checked class="rounded border-gray-300 text-emerald-600">
+                                <span><i class="fa-solid fa-envelope text-blue-600 mr-0.5"></i> Mail</span>
+                            </label>
+                        </div>
+                    </div>
+
                     <p id="vbCloseInvErr" class="text-xs text-red-600 font-bold hidden"></p>
                 </div>
 
@@ -1759,8 +1777,17 @@ const VaultBilling = (() => {
             btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Posting to Ledger...</span>';
 
             const toMs = d => d ? new Date(d + 'T00:00:00Z').getTime() : Date.now();
+            const sendClient = !!document.getElementById('vbCloseSendClient')?.checked;
+            const sendGroup  = !!document.getElementById('vbCloseSendGroup')?.checked;
+            const sendMail   = !!document.getElementById('vbCloseSendMail')?.checked;
             try {
-                const res = await callApi('/api/issueInvoice', { invoice_id: inv.INVOICE_ID, inv_date: toMs(invDate) });
+                const res = await callApi('/api/issueInvoice', {
+                    invoice_id:  inv.INVOICE_ID,
+                    inv_date:    toMs(invDate),
+                    send_client: sendClient,
+                    send_group:  sendGroup,
+                    send_mail:   sendMail,
+                });
                 if (res.status === 'success') {
                     modal.remove();
                     _showInvoiceBanner(res.inv_number, invDate, res.updated);

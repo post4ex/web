@@ -26,6 +26,7 @@
             }
             .split-view > :last-child {
                 height: calc(100vh - 56px);
+                min-width: 0;
             }
         }
 
@@ -270,6 +271,15 @@
                                 <div class="classy-tile-header">
                                     <span class="classy-tile-dot"></span>
                                     <span class="classy-tile-label">Billing</span>
+                                </div>
+                            </div>
+                            <div class="classy-tile tile ct-indigo group" data-tile="billing-console">
+                                <div class="classy-icon-box">
+                                    <i class="fa-solid fa-sliders"></i>
+                                </div>
+                                <div class="classy-tile-header">
+                                    <span class="classy-tile-dot"></span>
+                                    <span class="classy-tile-label">Billing Console</span>
                                 </div>
                             </div>
                             <div class="classy-tile tile ct-green group" data-tile="sales-invoices">
@@ -691,7 +701,8 @@
     <script src="core/indexeddb.js"></script>
     <script src="core/formatIST.js"></script>
     <!-- vault module scripts loaded here as built -->
-    <script src="jawaS/vault-billing.js"></script>
+    <script src="jawaS/vault-billing.js?v=20261204"></script>
+    <script src="jawaS/vault-billing-console.js?v=20261204"></script>
     <script src="jawaS/vault-sales-invoices.js"></script>
     <script src="jawaS/vault-coa.js"></script>
     <script src="jawaS/vault-trial-balance.js"></script>

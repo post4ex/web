@@ -20,6 +20,7 @@ const VaultPage = (() => {
         'credit-notes':      'CLIENT',
         'customers':         'CLIENT',
         'billing':           'CLIENT',
+        'billing-console':   'MANAGER',
         'wallet':            'CLIENT',
 
         // Staff Level (Staff+)
@@ -78,6 +79,7 @@ const VaultPage = (() => {
         'chart-of-accounts':'y',
         'customers':        'n',
         'billing':          'n',
+        'billing-console':  'n',
         'inventory':        'n',
         'stock-transfers':  'n',
         'bank-accounts':    'n',
@@ -91,6 +93,7 @@ const VaultPage = (() => {
         'service-items':     'Service Items',
         'product-items':     'Product Items',
         'billing':           'Billing',
+        'billing-console':   'Billing Console',
         'purchase-bills':    'Purchase Bills',
         'debit-notes':       'Debit Notes',
         'suppliers':         'Suppliers & Vendors',
@@ -326,7 +329,7 @@ const VaultPage = (() => {
         const directViewTiles = [];  // No tiles bypass list pane anymore
 
         // Show + Add button for roles that can record (not for billing or read-only tiles)
-        const canRecord = _can(VAULT_PERMISSIONS.C) && name !== 'billing' && !directViewTiles.includes(name);
+        const canRecord = _can(VAULT_PERMISSIONS.C) && name !== 'billing' && name !== 'billing-console' && !directViewTiles.includes(name);
         document.getElementById('vaultAddBtn').classList.toggle('hidden', !canRecord);
 
         // Control Reports Button in left pane via report=y parameter
@@ -350,6 +353,9 @@ const VaultPage = (() => {
 
         if (name === 'billing') {
             await VaultBilling.load();
+        }
+        else if (name === 'billing-console') {
+            await VaultBillingConsole.load();
         }
         else if (name === 'receipts') {
             VaultReceipts.setMode('receipts');
