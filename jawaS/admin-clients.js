@@ -5,8 +5,8 @@
 
 const AdminClients = (() => {
 
-    const STATIC_WEIGHTS   = ['0.5', '0.5A'];
-    const DYNAMIC_WEIGHTS  = ['3', '10', '25', '50', '100', '500', '1000', '2000', '5000', '10000'];
+    const STATIC_WEIGHTS   = ['0.25', '0.5', '0.5A', '1', '2'];
+    const DYNAMIC_WEIGHTS  = ['1', '2', '3', '10', '25', '50', '100', '500', '1000', '2000', '5000', '10000'];
     const STANDARD_MODES   = ['premium', 'express', 'airline', 'surface'];
     const SIMPLIFIED_ZONES = [
         { label: 'REGIONAL', zones: [1, 2] },
@@ -17,6 +17,119 @@ const AdminClients = (() => {
         { label: 'EAST',     zones: [13, 14] },
     ];
     const PERCENT_FIELDS = ['PCT_TOPAY_IF', 'PCT_COD_IF', 'PCT_FOV_IF', 'FUEL_CHARGES', 'DEV_CHARGES', 'PCT_TOPAY', 'PCT_COD', 'PCT_FOV'];
+
+    // Higher (conservative/max) default commercial & policy fields merged across B2B & CARRIERS
+    const DEFAULT_B2B_MAX_FIELDS = {
+        GST_INC: 'E',
+        BILL_CYCLE: 'M',
+        UNPAID_BILL_LIMIT: '0',
+        CREDIT_DAYS: '7',
+        LATE_INTEREST_PCT: '18',
+        CHEQUE_BOUNCE_CHARGE: '1500',
+        FUEL_CHARGES: '25',
+        DEV_CHARGES: '5',
+        AWB_CHARGES: '10',
+        PACKING_CHARGES: '10',
+        CLEARING_CHG: '0',
+        WEIGHT_CHANGE: '0',
+        EWAY_IF: '10',
+        PCT_TOPAY_IF: '3',
+        PCT_COD_IF: '5',
+        PCT_FOV_IF: '2',
+        CN_STD: '6',
+        CN_STD_STICKER: '3',
+        CN_PRAX: '10',
+        CN_PRAX_STICKER: '0',
+        CN_VAS: '100',
+        CN_VAS_STICKER: '0',
+        CN_PRO: '35',
+        CN_PRO_STICKER: '0',
+        CN_INTL: '10',
+        CN_INTL_STICKER: '0',
+        COD_MIN_CHARGE: '150',
+        TOPAY_CHARGES: '75',
+        FOV_MIN_CHARGE: '50',
+        COD_SLABS: '[[25000,150],[50000,200],[100000,250],[250000,500],[500000,1000],[750000,1500],[1000000,2000],[null,2500]]',
+        FOV_OWNER_SLABS: '[{"upto":50000,"pct":0.002,"min":25},{"above":50000,"pct":0.001}]',
+        FOV_CARRIER_SLABS: '[{"upto":100000,"pct":0.02,"min":50},{"upto":500000,"pct":0.001},{"above":500000,"pct":0.001,"policy_required":true}]',
+        SUBSCRIPTION_TYPE: 'BASIC',
+        MAX_USERS_ALLOWED: '5',
+        MAX_LOGINS_PER_USER: '3',
+        VOL_DIVISORS: '{"STD":5000,"SURFACE":5000,"AIR":5000,"PRO":5000}',
+        VOL_DIVISORS_NORTH: '{"STD":5000,"SURFACE":5000,"AIR":5000,"PRO":5000}',
+        HEAVY_PIECE_HANDLING: '{"gt_kg":30,"per_kg":5,"gt_kg_double":100,"gt_cm_double":100,"multiplier":2}',
+        SOFTWARE_SLABS: '[[10000,300],[20000,600],[30000,900],[40000,1200],[50000,1500],[100000,1800],[200000,2100],[500000,2400],[null,3000]]',
+        ODA_CHARGES: '{"mode":"actual"}',
+        EXTRA_SURCHARGES: '{"delivery_dox":3,"delivery_per_kg":3,"applicable":["appointment_fee","floor_hike","mathadi","oda","dg_penalty"]}',
+        LIABILITY_RULES: '{"dox_mult":10,"nondox_mult":5}',
+    };
+
+    function _fillDefaultB2bFields() {
+        const form = document.getElementById('clientsForm');
+        if (!form) return;
+        Object.entries(DEFAULT_B2B_MAX_FIELDS).forEach(([name, val]) => {
+            const el = form.querySelector(`[name="${name}"]`);
+            if (el) el.value = val;
+        });
+        _msg('Default B2B commercial & policy fields (max values) filled.', 'success');
+    }
+
+    // Max-depth + 10% default rate chart for AGENT / SUPER / SUPPLIER (from Airways/JetLine/Maruti/Trackon)
+    const DEFAULT_PARTNER_MAX_10_RATES = [
+        { SHORT: 'E', WLBL: '0.25', Z: [15.4, 15.4, 19.25, 14.52, 15.4, 19.25, 33, 28.6, 33, 41.8, 41.8, 41.8, 56.1, 79.2] },
+        { SHORT: 'E', WLBL: '0.5',  Z: [17.6, 17.6, 22.99, 17.6, 17.6, 22.99, 56.1, 50.6, 56.1, 66, 66, 66, 73.7, 103.4] },
+        { SHORT: 'E', WLBL: '0.5A', Z: [15.4, 15.4, 19.8, 15.4, 17.6, 22, 52.25, 55, 57.2, 62.7, 62.7, 62.7, 77, 110] },
+        { SHORT: 'E', WLBL: '1',    Z: [31.9, 31.9, 38.5, 30.8, 34.1, 41.8, 108.35, 104.5, 110, 128.7, 128.7, 128.7, 148.5, 209] },
+        { SHORT: 'E', WLBL: '2',    Z: [62.15, 62.15, 78.1, 59.4, 69.3, 85.8, 212.85, 214.5, 224.4, 254.1, 254.1, 254.1, 302.5, 429] },
+        { SHORT: 'P', WLBL: '0.25', Z: [38.5, 38.5, 44, 44, 38.5, 44, 44, 82.5, 104.5, 104.5, 104.5, 104.5, 104.5, 104.5] },
+        { SHORT: 'P', WLBL: '0.5',  Z: [110, 110, 121, 110, 110, 121, 176, 154, 176, 209, 209, 209, 209, 231] },
+        { SHORT: 'P', WLBL: '0.5A', Z: [66, 66, 77, 66, 66, 77, 132, 110, 132, 132, 132, 132, 132, 132] },
+        { SHORT: 'P', WLBL: '1',    Z: [176, 176, 198, 176, 176, 198, 286, 242, 286, 341, 341, 341, 341, 363] },
+        { SHORT: 'P', WLBL: '2',    Z: [308, 308, 352, 308, 308, 352, 506, 418, 506, 605, 605, 605, 605, 627] },
+        { SHORT: 'P', WLBL: '3',    Z: [154, 154, 165, 154, 154, 165, 242, 220, 242, 275, 275, 275, 275, 363] },
+        { SHORT: 'A', WLBL: '1',    Z: [0, 0, 0, 0, 0, 0, 126.5, 104.5, 110, 115.5, 126.5, 126.5, 137.5, 247.5] },
+        { SHORT: 'A', WLBL: '2',    Z: [0, 0, 0, 0, 0, 0, 126.5, 104.5, 110, 115.5, 126.5, 126.5, 137.5, 247.5] },
+        { SHORT: 'A', WLBL: '3',    Z: [0, 0, 0, 0, 0, 0, 126.5, 104.5, 110, 115.5, 126.5, 126.5, 137.5, 247.5] },
+        { SHORT: 'A', WLBL: '10',   Z: [0, 0, 0, 0, 0, 0, 126.5, 104.5, 110, 115.5, 126.5, 126.5, 132, 247.5] },
+        { SHORT: 'A', WLBL: '25',   Z: [0, 0, 0, 0, 0, 0, 125.4, 103.4, 107.8, 113.3, 125.4, 125.4, 132, 242] },
+        { SHORT: 'A', WLBL: '50',   Z: [0, 0, 0, 0, 0, 0, 123.2, 102.3, 106.7, 111.1, 123.2, 123.2, 132, 231] },
+        { SHORT: 'A', WLBL: '100',  Z: [0, 0, 0, 0, 0, 0, 121, 99, 104.5, 110, 121, 121, 132, 209] },
+        { SHORT: 'S', WLBL: '1',    Z: [28.6, 23.1, 28.6, 23.1, 28.6, 28.6, 48.4, 42.9, 48.4, 66, 66, 66, 66, 66] },
+        { SHORT: 'S', WLBL: '2',    Z: [28.6, 23.1, 28.6, 23.1, 28.6, 28.6, 48.4, 42.9, 48.4, 66, 66, 66, 66, 66] },
+        { SHORT: 'S', WLBL: '3',    Z: [28.6, 23.1, 28.6, 23.1, 28.6, 28.6, 48.4, 42.9, 48.4, 66, 66, 66, 66, 66] },
+        { SHORT: 'S', WLBL: '10',   Z: [23.1, 23.1, 28.6, 23.1, 23.1, 28.6, 48.4, 42.9, 48.4, 66, 66, 66, 66, 66] },
+        { SHORT: 'S', WLBL: '25',   Z: [23.1, 23.1, 28.6, 23.1, 23.1, 28.6, 48.4, 42.9, 48.4, 66, 66, 66, 66, 66] },
+        { SHORT: 'S', WLBL: '50',   Z: [19.8, 19.8, 26.4, 19.8, 19.8, 26.4, 46.2, 40.7, 46.2, 63.8, 63.8, 63.8, 63.8, 63.8] },
+        { SHORT: 'S', WLBL: '100',  Z: [19.8, 19.8, 24.2, 19.8, 19.8, 24.2, 44, 38.5, 44, 61.6, 61.6, 61.6, 61.6, 61.6] },
+        { SHORT: 'R', WLBL: '1',    Z: [0, 0, 0, 0, 0, 0, 55, 60.5, 71.5, 66, 71.5, 71.5, 85.8, 110] },
+        { SHORT: 'R', WLBL: '2',    Z: [0, 0, 0, 0, 0, 0, 55, 60.5, 71.5, 66, 71.5, 71.5, 85.8, 110] },
+        { SHORT: 'R', WLBL: '3',    Z: [0, 0, 0, 0, 0, 0, 55, 60.5, 71.5, 66, 71.5, 71.5, 85.8, 110] },
+        { SHORT: 'R', WLBL: '10',   Z: [0, 0, 0, 0, 0, 0, 55, 60.5, 71.5, 66, 71.5, 71.5, 83.6, 104.5] },
+        { SHORT: 'R', WLBL: '25',   Z: [0, 0, 0, 0, 0, 0, 55, 57.2, 71.5, 63.8, 71.5, 71.5, 82.5, 104.5] },
+        { SHORT: 'R', WLBL: '50',   Z: [0, 0, 0, 0, 0, 0, 49.5, 57.2, 68.2, 63.8, 68.2, 68.2, 82.5, 103.4] },
+        { SHORT: 'R', WLBL: '100',  Z: [0, 0, 0, 0, 0, 0, 49.5, 57.2, 68.2, 60.5, 68.2, 68.2, 82.5, 101.2] },
+    ];
+
+    // Max-depth default CLIENT rate chart merged across all registered B2B clients
+    const DEFAULT_CLIENT_MAX_RATES = [
+        { SHORT: 'E', WLBL: '0.5',  Z: [50, 60, 60, 60, 80, 80, 120, 120, 150, 150, 150, 150, 250, 350] },
+        { SHORT: 'E', WLBL: '0.5A', Z: [30, 35, 45, 35, 45, 45, 80, 80, 100, 100, 100, 100, 175, 250] },
+        { SHORT: 'P', WLBL: '0.5',  Z: [150, 150, 175, 150, 175, 175, 200, 225, 250, 250, 250, 250, 350, 550] },
+        { SHORT: 'P', WLBL: '0.5A', Z: [75, 90, 125, 100, 125, 137.5, 162.5, 162.5, 200, 200, 200, 200, 275, 375] },
+        { SHORT: 'A', WLBL: '3',    Z: [60, 65, 70, 65, 70, 95, 150, 150, 180, 180, 180, 180, 250, 550] },
+        { SHORT: 'A', WLBL: '10',   Z: [55, 60, 60, 60, 65, 90, 120, 140, 150, 170, 170, 170, 250, 500] },
+        { SHORT: 'A', WLBL: '25',   Z: [50, 55, 55, 55, 60, 90, 120, 140, 150, 170, 170, 170, 250, 500] },
+        { SHORT: 'A', WLBL: '50',   Z: [40, 50, 50, 50, 55, 90, 120, 135, 145, 165, 165, 165, 250, 450] },
+        { SHORT: 'A', WLBL: '100',  Z: [40, 50, 50, 50, 50, 90, 120, 130, 140, 160, 160, 160, 250, 450] },
+        { SHORT: 'A', WLBL: '500',  Z: [40, 50, 50, 50, 50, 90, 120, 120, 140, 150, 150, 150, 250, 450] },
+        { SHORT: 'S', WLBL: '3',    Z: [60, 65, 70, 65, 70, 70, 75, 75, 80, 85, 80, 80, 150, 350] },
+        { SHORT: 'S', WLBL: '10',   Z: [55, 60, 60, 60, 65, 65, 70, 70, 75, 85, 75, 75, 150, 350] },
+        { SHORT: 'S', WLBL: '25',   Z: [50, 55, 55, 55, 60, 60, 65, 65, 70, 85, 70, 70, 150, 350] },
+        { SHORT: 'S', WLBL: '50',   Z: [40, 50, 50, 50, 55, 55, 60, 60, 70, 80, 70, 70, 150, 350] },
+        { SHORT: 'S', WLBL: '100',  Z: [40, 50, 50, 50, 50, 50, 60, 60, 65, 80, 70, 70, 150, 350] },
+        { SHORT: 'S', WLBL: '500',  Z: [40, 50, 50, 50, 50, 50, 60, 60, 65, 80, 70, 70, 150, 350] },
+        { SHORT: 'S', WLBL: '1000', Z: [40, 50, 50, 50, 50, 50, 60, 60, 65, 80, 70, 70, 150, 350] },
+    ];
 
     // ── State ─────────────────────────────────────────────────────────────────
     let _allCustomers = {};
@@ -174,6 +287,8 @@ const AdminClients = (() => {
                                             <option value="CLIENT">CLIENT</option>
                                             <option value="SUPPLIER">SUPPLIER</option>
                                             <option value="VENDOR">VENDOR</option>
+                                            <option value="AGENT">AGENT</option>
+                                            <option value="SUPER">SUPER</option>
                                         </select>
                                     </div>
                                     <div class="md:col-span-1">
@@ -290,6 +405,46 @@ const AdminClients = (() => {
                                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">WP Alerts <span class="text-xs text-gray-400 font-normal">(comma-separated numbers)</span></label>
                                         <input name="WP_ALERTS" id="clientsWpAlerts" class="form-input" placeholder="91-9876543210, 91-9123456789">
                                     </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CRM Name</label>
+                                        <input name="CRM_NAME" class="form-input" placeholder="CRM Contact Name">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CRM Mobile</label>
+                                        <input name="CRM_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CSD Name</label>
+                                        <input name="CSD_NAME" class="form-input" placeholder="CSD Support Name">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CSD Mobile</label>
+                                        <input name="CSD_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Accounts Name</label>
+                                        <input name="ACCOUNTS_NAME" class="form-input" placeholder="Accounts Contact">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Accounts Mobile</label>
+                                        <input name="ACCOUNTS_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Area Manager Name</label>
+                                        <input name="AREA_MANAGER_NAME" class="form-input" placeholder="Area Manager">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Area Manager Mobile</label>
+                                        <input name="AREA_MANAGER_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Ops / Hub Mobile</label>
+                                        <input name="OPS_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Area Groups (JSON / CSV)</label>
+                                        <input name="AREA_GROUPS" class="form-input font-mono" placeholder='["UP West Ops", "Delhi Hub"]'>
+                                    </div>
                                     <div class="md:col-span-4">
                                         <div class="flex items-center gap-3 mb-2">
                                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">WP Groups</label>
@@ -394,6 +549,18 @@ const AdminClients = (() => {
                                         <input type="number" step="1" min="0" name="UNPAID_BILL_LIMIT" id="clientsUnpaidBillLimit" class="form-input" placeholder="e.g., 0, 1, 2, 3">
                                         <span class="text-[11px] text-gray-400 mt-1 block">Max allowed unpaid bills (0 = no restriction).</span>
                                     </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Credit Days</label>
+                                        <input type="number" step="1" min="0" name="CREDIT_DAYS" class="form-input font-mono" placeholder="e.g., 7, 15">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Late Interest (%)</label>
+                                        <input type="number" step="any" min="0" name="LATE_INTEREST_PCT" class="form-input font-mono" placeholder="e.g., 18">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Cheque Bounce (₹)</label>
+                                        <input type="number" step="any" min="0" name="CHEQUE_BOUNCE_CHARGE" class="form-input font-mono" placeholder="e.g., 1000">
+                                    </div>
                                 </div>
                                 <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-xs text-amber-800 flex items-center gap-2">
                                     <svg class="w-4 h-4 text-amber-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -414,7 +581,10 @@ const AdminClients = (() => {
                                         <span class="w-6 h-6 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center">5</span>
                                         <h3 class="text-sm font-bold text-gray-900 tracking-wide uppercase">Section 5: Commercial Logistics Surcharges</h3>
                                     </div>
-                                    <span class="text-xs text-purple-600 font-medium bg-purple-50 px-2 py-0.5 rounded">Tariff Add-Ons</span>
+                                    <div class="flex items-center gap-2">
+                                        <button type="button" id="clientsFillDefaultsBtn" class="btn-ghost btn-sm px-3 py-1 text-xs border border-purple-200 text-purple-700 hover:bg-purple-50">Fill Default Fields (Max)</button>
+                                        <span class="text-xs text-purple-600 font-medium bg-purple-50 px-2 py-0.5 rounded">Tariff Add-Ons</span>
+                                    </div>
                                 </div>
                                 <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                                     <div>
@@ -457,6 +627,22 @@ const AdminClients = (() => {
                                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">% FOV (Insurance)</label>
                                         <input type="number" step="any" min="0" name="PCT_FOV_IF" class="form-input" placeholder="e.g., 0.02">
                                     </div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN STD (₹)</label><input type="number" step="any" min="0" name="CN_STD" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN STD Sticker (₹)</label><input type="number" step="any" min="0" name="CN_STD_STICKER" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRAX (₹)</label><input type="number" step="any" min="0" name="CN_PRAX" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRAX Sticker (₹)</label><input type="number" step="any" min="0" name="CN_PRAX_STICKER" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN VAS (₹)</label><input type="number" step="any" min="0" name="CN_VAS" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN VAS Sticker (₹)</label><input type="number" step="any" min="0" name="CN_VAS_STICKER" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRO (₹)</label><input type="number" step="any" min="0" name="CN_PRO" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRO Sticker (₹)</label><input type="number" step="any" min="0" name="CN_PRO_STICKER" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN INTL (₹)</label><input type="number" step="any" min="0" name="CN_INTL" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN INTL Sticker (₹)</label><input type="number" step="any" min="0" name="CN_INTL_STICKER" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">COD Min (₹)</label><input type="number" step="any" min="0" name="COD_MIN_CHARGE" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">To-Pay Flat (₹)</label><input type="number" step="any" min="0" name="TOPAY_CHARGES" class="form-input font-mono"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV Min (₹)</label><input type="number" step="any" min="0" name="FOV_MIN_CHARGE" class="form-input font-mono"></div>
+                                    <div class="col-span-2"><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">COD Slabs (JSON)</label><input type="text" name="COD_SLABS" class="form-input font-mono text-xs" placeholder='[[25000,150],[50000,200]]'></div>
+                                    <div class="col-span-2"><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV Owner Slabs (JSON)</label><input type="text" name="FOV_OWNER_SLABS" class="form-input font-mono text-xs"></div>
+                                    <div class="col-span-2"><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV Carrier Slabs (JSON)</label><input type="text" name="FOV_CARRIER_SLABS" class="form-input font-mono text-xs"></div>
                                 </div>
                                 <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-purple-50">
                                     <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="5">
@@ -499,6 +685,32 @@ const AdminClients = (() => {
                                 <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-slate-100">
                                     <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="6">
                                         <span>Update Section 6</span>
+                                        <div class="spinner hidden w-3.5 h-3.5"></div>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- SECTION 7: Volumetric, Slabs & Policy Rules -->
+                            <div class="border border-teal-100 rounded-xl p-4 bg-white shadow-sm space-y-4">
+                                <div class="flex items-center justify-between border-b border-teal-50 pb-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-6 h-6 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center">7</span>
+                                        <h3 class="text-sm font-bold text-gray-900 tracking-wide uppercase">Section 7: Volumetric, Slabs &amp; Policy Rules (JSON)</h3>
+                                    </div>
+                                    <span class="text-xs text-teal-600 font-medium bg-teal-50 px-2 py-0.5 rounded">Advanced Rules</span>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Volumetric Divisors (All Modes)</label><input type="text" name="VOL_DIVISORS" class="form-input font-mono text-xs" placeholder='{"STD":5000,"SURFACE":5000,"AIR":6000,"PRO":5000}'></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Volumetric Divisors (North Override)</label><input type="text" name="VOL_DIVISORS_NORTH" class="form-input font-mono text-xs" placeholder='{"STD":6000,"SURFACE":6000,"AIR":6000}'></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Heavy Piece Handling</label><input type="text" name="HEAVY_PIECE_HANDLING" class="form-input font-mono text-xs" placeholder='{"gt_kg":30,"per_kg":5}'></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Software Slabs</label><input type="text" name="SOFTWARE_SLABS" class="form-input font-mono text-xs"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">ODA Charges</label><input type="text" name="ODA_CHARGES" class="form-input font-mono text-xs"></div>
+                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Extra Surcharges</label><input type="text" name="EXTRA_SURCHARGES" class="form-input font-mono text-xs"></div>
+                                    <div class="md:col-span-2"><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Liability Rules</label><input type="text" name="LIABILITY_RULES" class="form-input font-mono text-xs"></div>
+                                </div>
+                                <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-teal-50">
+                                    <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="7">
+                                        <span>Update Section 7</span>
                                         <div class="spinner hidden w-3.5 h-3.5"></div>
                                     </button>
                                 </div>
@@ -1061,6 +1273,11 @@ const AdminClients = (() => {
                             <span class="block text-xs font-semibold text-gray-500">WhatsApp Groups</span>
                             <span class="text-xs text-gray-700">${Array.isArray(c.WP_GROUP) && c.WP_GROUP.length ? c.WP_GROUP.map(id => { const g = (_wpGroups || []).find(x => x.id === id); return g ? g.name : id; }).join(', ') : '—'}</span>
                         </div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CRM</span><span class="text-xs text-gray-800">${c.CRM_NAME || '—'} ${c.CRM_MOBILE ? `(${c.CRM_MOBILE})` : ''}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CSD</span><span class="text-xs text-gray-800">${c.CSD_NAME || '—'} ${c.CSD_MOBILE ? `(${c.CSD_MOBILE})` : ''}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">Accounts</span><span class="text-xs text-gray-800">${c.ACCOUNTS_NAME || '—'} ${c.ACCOUNTS_MOBILE ? `(${c.ACCOUNTS_MOBILE})` : ''}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">Area Manager / Ops</span><span class="text-xs text-gray-800">${c.AREA_MANAGER_NAME || '—'} ${c.AREA_MANAGER_MOBILE ? `(${c.AREA_MANAGER_MOBILE})` : ''} ${c.OPS_MOBILE ? `| Ops: ${c.OPS_MOBILE}` : ''}</span></div>
+                        <div class="col-span-2 md:col-span-4"><span class="block text-xs font-semibold text-gray-500">Area Groups</span><span class="text-xs font-mono text-gray-700">${c.AREA_GROUPS || '—'}</span></div>
                     </div>
                 </div>
 
@@ -1149,6 +1366,14 @@ const AdminClients = (() => {
                             <span class="block text-xs font-semibold text-gray-500">% FOV (Insurance)</span>
                             <span class="font-medium text-gray-800">${fmtPct(c.PCT_FOV_IF)}</span>
                         </div>
+                        <div><span class="block text-xs font-semibold text-gray-500">Credit / Late % / Bounce</span><span class="text-xs font-mono text-gray-800">${c.CREDIT_DAYS ?? '—'}d | ${c.LATE_INTEREST_PCT ?? '—'}% | ₹${c.CHEQUE_BOUNCE_CHARGE ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN STD / Sticker</span><span class="text-xs font-mono text-gray-800">₹${c.CN_STD ?? '—'} / ₹${c.CN_STD_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN PRAX / Sticker</span><span class="text-xs font-mono text-gray-800">₹${c.CN_PRAX ?? '—'} / ₹${c.CN_PRAX_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN VAS / Sticker</span><span class="text-xs font-mono text-gray-800">₹${c.CN_VAS ?? '—'} / ₹${c.CN_VAS_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN PRO / Sticker</span><span class="text-xs font-mono text-gray-800">₹${c.CN_PRO ?? '—'} / ₹${c.CN_PRO_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN INTL / Sticker</span><span class="text-xs font-mono text-gray-800">₹${c.CN_INTL ?? '—'} / ₹${c.CN_INTL_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">COD Min / To-Pay / FOV Min</span><span class="text-xs font-mono text-gray-800">₹${c.COD_MIN_CHARGE ?? '—'} / ₹${c.TOPAY_CHARGES ?? '—'} / ₹${c.FOV_MIN_CHARGE ?? '—'}</span></div>
+                        <div class="col-span-2 md:col-span-4"><span class="block text-xs font-semibold text-gray-500">Volumetric / Slabs / Rules</span><span class="text-xs font-mono text-gray-700 break-all">${[c.VOL_DIVISORS && `Vol:${c.VOL_DIVISORS}`, c.VOL_DIVISORS_NORTH && `VolN:${c.VOL_DIVISORS_NORTH}`, c.COD_SLABS && `COD:${c.COD_SLABS}`, c.HEAVY_PIECE_HANDLING && `Heavy:${c.HEAVY_PIECE_HANDLING}`, c.SOFTWARE_SLABS && `SW:${c.SOFTWARE_SLABS}`, c.ODA_CHARGES && `ODA:${c.ODA_CHARGES}`, c.EXTRA_SURCHARGES && `Extra:${c.EXTRA_SURCHARGES}`, c.LIABILITY_RULES && `Liab:${c.LIABILITY_RULES}`].filter(Boolean).join(' | ') || '—'}</span></div>
                     </div>
                 </div>
 
@@ -1393,11 +1618,12 @@ const AdminClients = (() => {
 
     const SECTION_FIELDS = {
         1: ['B2B_NAME', 'BRANCH', 'B2B_TYPE', 'STATUS', 'RATE_LIST', 'B2B2C_TYPE', 'B2B2C_CODE', 'PRODUCT', 'RESP_MIN_WT', '20_DAYS_LIMIT'],
-        2: ['MOBILE_NUMBER', 'EMAIL', 'B2B_ADDRESS', 'B2B_LANDMARK', 'B2B_PINCODE', 'B2B_CITY', 'B2B_STATE', 'CODE_STATE', 'WP_ALERTS', 'WP_GROUP'],
+        2: ['MOBILE_NUMBER', 'EMAIL', 'B2B_ADDRESS', 'B2B_LANDMARK', 'B2B_PINCODE', 'B2B_CITY', 'B2B_STATE', 'CODE_STATE', 'WP_ALERTS', 'WP_GROUP', 'CRM_NAME', 'CRM_MOBILE', 'CSD_NAME', 'CSD_MOBILE', 'ACCOUNTS_NAME', 'ACCOUNTS_MOBILE', 'AREA_MANAGER_NAME', 'AREA_MANAGER_MOBILE', 'OPS_MOBILE', 'AREA_GROUPS'],
         3: ['GST_CODE', 'GSTIN', 'PAN', 'AADHAAR', 'GST_INC'],
-        4: ['CREDIT_LIMIT', 'CROSS_LIMIT', 'BILL_CYCLE', 'UNPAID_BILL_LIMIT'],
-        5: ['FUEL_CHARGES', 'DEV_CHARGES', 'AWB_CHARGES', 'PACKING_CHARGES', 'CLEARING_CHG', 'WEIGHT_CHANGE', 'EWAY_IF', 'PCT_TOPAY_IF', 'PCT_COD_IF', 'PCT_FOV_IF'],
+        4: ['CREDIT_LIMIT', 'CROSS_LIMIT', 'BILL_CYCLE', 'UNPAID_BILL_LIMIT', 'CREDIT_DAYS', 'LATE_INTEREST_PCT', 'CHEQUE_BOUNCE_CHARGE'],
+        5: ['FUEL_CHARGES', 'DEV_CHARGES', 'AWB_CHARGES', 'PACKING_CHARGES', 'CLEARING_CHG', 'WEIGHT_CHANGE', 'EWAY_IF', 'PCT_TOPAY_IF', 'PCT_COD_IF', 'PCT_FOV_IF', 'CN_STD', 'CN_STD_STICKER', 'CN_PRAX', 'CN_PRAX_STICKER', 'CN_VAS', 'CN_VAS_STICKER', 'CN_PRO', 'CN_PRO_STICKER', 'CN_INTL', 'CN_INTL_STICKER', 'COD_MIN_CHARGE', 'COD_SLABS', 'TOPAY_CHARGES', 'FOV_MIN_CHARGE', 'FOV_OWNER_SLABS', 'FOV_CARRIER_SLABS'],
         6: ['SUBSCRIPTION_TYPE', 'MAX_USERS_ALLOWED', 'MAX_LOGINS_PER_USER'],
+        7: ['VOL_DIVISORS', 'VOL_DIVISORS_NORTH', 'HEAVY_PIECE_HANDLING', 'SOFTWARE_SLABS', 'ODA_CHARGES', 'EXTRA_SURCHARGES', 'LIABILITY_RULES'],
     };
 
     function _collectFormData(form) {
@@ -1563,7 +1789,9 @@ const AdminClients = (() => {
         const customerRates = Object.values(_allRates).filter(r => r.CODE === code);
         const rateMap       = customerRates.reduce((acc, r) => { if (r.UID) acc[r.UID.trim()] = r; return acc; }, {});
 
-        document.getElementById('clientsSetDefaultBtn').classList.toggle('hidden', customerRates.length > 0);
+        const b2bType = customer?.B2B_TYPE || 'CLIENT';
+        const canSetDefault = ['CLIENT', 'AGENT', 'SUPER', 'SUPPLIER'].includes(b2bType);
+        document.getElementById('clientsSetDefaultBtn').classList.toggle('hidden', !canSetDefault || customerRates.length > 0);
         if (document.getElementById('clientsModeCheckboxes').children.length === 0) _generateModeCheckboxes();
 
         const table = document.createElement('table');
@@ -1686,7 +1914,7 @@ const AdminClients = (() => {
             const mode = row.dataset.mode.toLowerCase();
             const w    = row.dataset.weight;
             const show = row.dataset.hasData === 'true'
-                || mode === 'premium' || mode === 'express'
+                || ((mode === 'premium' || mode === 'express') && ['0.5', '0.5A'].includes(w))
                 || (mode === 'airline' && ['3','10','25'].includes(w))
                 || (mode === 'surface' && ['3','10','25','50'].includes(w))
                 || ['3','10','25','50'].includes(w);
@@ -1711,27 +1939,47 @@ const AdminClients = (() => {
     function _setDefaultRates() {
         if (!_currentCode) return;
         const customer = _allCustomers[_currentCode];
-        const branch   = customer?.BRANCH || 'RRK';
-        const defaults = Object.values(_allRates).filter(r => r.CODE === 'DFLT' && r.BRANCH === branch && r.TYPE === 'CLIENT');
-        if (!defaults.length) { _msg(`No default rates for branch ${branch}`, 'error'); return; }
+        const b2bType = customer?.B2B_TYPE || 'CLIENT';
+        const isPartner = ['AGENT', 'SUPER', 'SUPPLIER'].includes(b2bType);
+        if (!isPartner && b2bType !== 'CLIENT') {
+            _msg('Default rate chart is only for CLIENT, AGENT, SUPER, or SUPPLIER.', 'error');
+            return;
+        }
+        const branch = customer?.BRANCH || 'RRK';
+        const dbDefaults = !isPartner
+            ? Object.values(_allRates).filter(r => r.CODE === 'DFLT' && r.BRANCH === branch && r.TYPE === 'CLIENT')
+            : [];
+        const sourceChart = isPartner ? DEFAULT_PARTNER_MAX_10_RATES : DEFAULT_CLIENT_MAX_RATES;
+        const defaults = dbDefaults.length
+            ? dbDefaults
+            : sourceChart.map(d => {
+                const row = { UID: `DFLT${d.SHORT}${d.WLBL}` };
+                d.Z.forEach((v, idx) => { row[`Z${idx + 1}`] = v; });
+                return row;
+            });
 
         const isSimplified = customer?.RATE_LIST === 'SIMPLIFIED';
         defaults.forEach(def => {
             const uid = `${_currentCode}${def.UID.replace('DFLT', '')}`;
+            const tr = document.querySelector(`#clientsRateForm tr[data-uid="${uid}"]`);
+            if (tr) tr.classList.add('visible');
+
             if (isSimplified) {
                 document.querySelectorAll('#clientsRateForm .simplified-zone-input').forEach(inp => {
                     if (inp.dataset.uid !== uid) return;
-                    const firstZone = JSON.parse(inp.dataset.zones)[0];
-                    inp.value = def[`Z${firstZone}`] || '';
+                    const zList = JSON.parse(inp.dataset.zones || '[]');
+                    const maxVal = Math.max(0, ...zList.map(z => parseFloat(def[`Z${z}`]) || 0));
+                    inp.value = maxVal > 0 ? maxVal : '';
                 });
             } else {
                 for (let i = 1; i <= 14; i++) {
                     const inp = document.querySelector(`#clientsRateForm input[name="rate_${uid}_Z${i}"]`);
-                    if (inp && def[`Z${i}`] != null) inp.value = def[`Z${i}`];
+                    const v = def[`Z${i}`];
+                    if (inp && v != null && v > 0) inp.value = v;
                 }
             }
         });
-        _msg('Default rates loaded. Click "Save All Rates" to save.', 'success');
+        _msg(`Default ${isPartner ? `${b2bType} (Carrier Max + 10%)` : 'CLIENT (Max Depth)'} rates loaded. Click "Save All Rates" to save.`, 'success');
     }
 
     async function _handleRateSubmit(e) {
@@ -1900,6 +2148,7 @@ const AdminClients = (() => {
             }
         });
         document.getElementById('clientsForm').addEventListener('submit', _handleSubmit);
+        document.getElementById('clientsFillDefaultsBtn')?.addEventListener('click', _fillDefaultB2bFields);
         document.querySelectorAll('#clientsForm .clients-section-update-btn').forEach(btn => {
             btn.addEventListener('click', () => _handleSectionUpdate(Number(btn.dataset.section), btn));
         });

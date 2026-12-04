@@ -65,6 +65,18 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
         TOTAL:          cleanValue(document.getElementById('display_total').textContent, 'float'),
     };
 
+    // Silently seed carrier buy-cost fields (calculated independently via CarrierCalc)
+    const buyCost = typeof window._getCurrentCarrierBuyCost === 'function'
+        ? window._getCurrentCarrierBuyCost()
+        : null;
+    orderData.BUY_FREIGHT    = buyCost?.BUY_FREIGHT    ?? 0;
+    orderData.BUY_CN_COST    = buyCost?.BUY_CN_COST    ?? 0;
+    orderData.BUY_FUEL_DEV   = buyCost?.BUY_FUEL_DEV   ?? 0;
+    orderData.BUY_VAS        = buyCost?.BUY_VAS        ?? 0;
+    orderData.OTHER_BUY_COST = buyCost?.OTHER_BUY_COST ?? 0;
+    orderData.BUY_GST        = buyCost?.BUY_GST        ?? 0;
+    orderData.TOTAL_BUY_COST = buyCost?.TOTAL_BUY_COST ?? 0;
+
     const payload = {
         order: orderData,
         multibox: consignmentBoxes.map(box => ({

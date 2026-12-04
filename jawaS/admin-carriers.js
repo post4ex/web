@@ -7,12 +7,84 @@
 const AdminCarriers = (() => {
 
     let _allCarriers     = [];
+    let _allRates        = {};
     let _selectedCarrier = null;
     let _isUpdate        = false;
     let _pinTimer        = null;
     let _deleteAbort     = null;   // AbortController for deleteCarrierBtn listener
 
+    const PERCENT_FIELDS = ['FUEL_CHARGES', 'DEV_CHARGES', 'PCT_COD_IF', 'PCT_TOPAY_IF', 'PCT_FOV_IF'];
+
+    // Higher (conservative/max) default commercial & policy values across Airways/JetLine/Maruti/Trackon
+    const DEFAULT_CARRIER_MAX_FIELDS = {
+        GST_INC: 'E',
+        BILL_CYCLE: 'MONTHLY',
+        FUEL_CHARGES: '25',
+        DEV_CHARGES: '5',
+        PACKING_CHARGES: '0',
+        CREDIT_DAYS: '7',
+        LATE_INTEREST_PCT: '18',
+        CHEQUE_BOUNCE_CHARGE: '1500',
+        CN_STD: '6',
+        CN_STD_STICKER: '3',
+        CN_PRAX: '10',
+        CN_PRAX_STICKER: '0',
+        CN_VAS: '100',
+        CN_VAS_STICKER: '0',
+        CN_PRO: '35',
+        CN_PRO_STICKER: '0',
+        CN_INTL: '10',
+        CN_INTL_STICKER: '0',
+        PCT_COD_IF: '0',
+        COD_MIN_CHARGE: '150',
+        PCT_TOPAY_IF: '1',
+        TOPAY_CHARGES: '75',
+        PCT_FOV_IF: '0.2',
+        FOV_MIN_CHARGE: '50',
+        VOL_DIVISORS: '{"STD":5000,"SURFACE":5000,"AIR":5000,"PRO":5000}',
+        VOL_DIVISORS_NORTH: '{"STD":5000,"SURFACE":5000,"AIR":5000,"PRO":5000}',
+        RESP_MIN_WT: '{"AIR":3,"SURFACE":3,"RAJDHANI":3}',
+        HEAVY_PIECE_HANDLING: '{"gt_kg":30,"per_kg":5,"gt_kg_double":100,"gt_cm_double":100,"multiplier":2}',
+        COD_SLABS: '[[25000,150],[50000,200],[100000,250],[250000,500],[500000,1000],[750000,1500],[1000000,2000],[null,2500]]',
+        SOFTWARE_SLABS: '[[10000,300],[20000,600],[30000,900],[40000,1200],[50000,1500],[100000,1800],[200000,2100],[500000,2400],[null,3000]]',
+        FOV_OWNER_SLABS: '[{"upto":50000,"pct":0.002,"min":25},{"above":50000,"pct":0.001}]',
+        FOV_CARRIER_SLABS: '[{"upto":100000,"pct":0.02,"min":50},{"upto":500000,"pct":0.001},{"above":500000,"pct":0.001,"policy_required":true}]',
+        ODA_CHARGES: '{"mode":"actual"}',
+        EXTRA_SURCHARGES: '{"delivery_dox":3,"delivery_per_kg":3,"applicable":["appointment_fee","floor_hike","mathadi","oda","dg_penalty"]}',
+        LIABILITY_RULES: '{"dox_mult":10,"nondox_mult":5}',
+    };
+
+    function _fillDefaultCarrierFields() {
+        const form = document.getElementById('carriersForm');
+        if (!form) return;
+        Object.entries(DEFAULT_CARRIER_MAX_FIELDS).forEach(([name, val]) => {
+            const el = form.querySelector(`[name="${name}"]`);
+            if (el) el.value = val;
+        });
+        if (typeof showNotification === 'function') {
+            showNotification('Default carrier fields (higher values) filled.', 'success');
+        }
+    }
+
     function _can(role) { return window.AdminPage?.can(role); }
+
+    function _pctDisplay(val) {
+        if (val === null || val === undefined || val === '') return '—';
+        const n = Number(val);
+        return isNaN(n) ? '—' : `${+(n * 100).toFixed(4)}%`;
+    }
+
+    function _pctInput(val) {
+        if (val === null || val === undefined || val === '') return '';
+        const n = Number(val);
+        return isNaN(n) ? '' : String(+(n * 100).toFixed(4));
+    }
+
+    function _jsonStr(val) {
+        if (val === null || val === undefined || val === '') return '';
+        if (typeof val === 'string') return val;
+        try { return JSON.stringify(val); } catch { return String(val); }
+    }
 
     function _formatTimestamp(ts) {
         if (!ts) return '—';
@@ -109,10 +181,64 @@ const AdminCarriers = (() => {
         const view = document.getElementById('detailView');
         if (!view) return;
 
-        const isEdit        = !!carrier;
-        const canEdit       = _can('ADMIN');
-        const canDelete     = _can('MASTER');
-        const canSeeBalance = _can('ADMIN');
+        const isEdit            = !!carrier;
+        const canEdit           = _can('ADMIN');
+        const canDelete         = _can('MASTER');
+        const canSeeBalance     = _can('ADMIN');
+        const canSeeCommercials = _can('MANAGER');
+
+        const carrierRates = canSeeCommercials && isEdit
+            ? Object.values(_allRates || {})
+                .filter(r => r && r.CODE === carrier.COMPANY_CODE && (!r.TYPE || r.TYPE === 'CARRIER'))
+                .sort((a, b) => {
+                    const m = (a.MODE || '').localeCompare(b.MODE || '');
+                    if (m !== 0) return m;
+                    const w = (parseFloat(a.WEIGHT) || 0) - (parseFloat(b.WEIGHT) || 0);
+                    if (w !== 0) return w;
+                    return (a.UID || '').localeCompare(b.UID || '');
+                })
+            : [];
+
+        const ratesTableHtml = canSeeCommercials && isEdit ? `
+                <!-- Section 9: Rate Matrix Table (Read-Only) -->
+                <div class="border-t pt-3.5">
+                    <div class="flex items-center justify-between mb-3">
+                        <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                            9. Rate List (${carrierRates.length} rates — Read Only)
+                        </h4>
+                        <span class="text-[11px] text-indigo-600 font-medium">Z1–Z14 Carrier Matrix</span>
+                    </div>
+                    ${carrierRates.length > 0 ? `
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs border-collapse">
+                                <thead>
+                                    <tr class="bg-gray-100">
+                                        <th class="border p-2 text-left">Mode</th>
+                                        <th class="border p-2 text-left">Weight</th>
+                                        ${Array.from({ length: 14 }, (_, idx) => `<th class="border p-2 text-right">Z${idx + 1}</th>`).join('')}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${carrierRates.map(rate => {
+                                        const isAdd500 = String(rate.UID || '').endsWith('0.5A');
+                                        const wtLabel = isAdd500 ? '0.5A' : (rate.WEIGHT ?? '-');
+                                        return `
+                                            <tr class="hover:bg-gray-50">
+                                                <td class="border p-2 font-semibold">${rate.MODE || '-'}</td>
+                                                <td class="border p-2 font-mono">${wtLabel}</td>
+                                                ${Array.from({ length: 14 }, (_, idx) => {
+                                                    const val = rate[`Z${idx + 1}`];
+                                                    return `<td class="border p-2 text-right font-mono">${val !== null && val !== undefined && val !== '' ? val : '-'}</td>`;
+                                                }).join('')}
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : '<p class="text-gray-500 text-center py-4 text-xs bg-gray-50 rounded-lg">No carrier rates defined.</p>'}
+                </div>` : '';
 
         // Highlight selected in sidebar
         document.querySelectorAll('#carriersList li').forEach(li => {
@@ -282,11 +408,11 @@ const AdminCarriers = (() => {
                     </div>
                 </div>
 
-                <!-- Section 3: Contact & Communication -->
+                <!-- Section 3: Contact, Escalation & Area Groups -->
                 <div class="border-t pt-3.5">
                     <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                        3. Contact &amp; Communication
+                        3. Contact, Escalation &amp; Area Groups
                     </h4>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
                         <div>
@@ -304,6 +430,30 @@ const AdminCarriers = (() => {
                         <div>
                             <span class="block text-xs font-semibold text-gray-500">Contact Mobile</span>
                             <span class="font-mono text-gray-800">${carrier.CONTACT_MOBILE ? `<a href="tel:${carrier.CONTACT_MOBILE}" class="text-indigo-600 hover:underline">${carrier.CONTACT_MOBILE}</a>` : '—'}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500">CRM (Name / Mobile)</span>
+                            <span class="text-gray-800 text-xs">${carrier.CRM_NAME || '—'} ${carrier.CRM_MOBILE ? `<br><a href="tel:${carrier.CRM_MOBILE}" class="font-mono text-indigo-600 hover:underline">${carrier.CRM_MOBILE}</a>` : ''}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500">CSD (Name / Mobile)</span>
+                            <span class="text-gray-800 text-xs">${carrier.CSD_NAME || '—'} ${carrier.CSD_MOBILE ? `<br><a href="tel:${carrier.CSD_MOBILE}" class="font-mono text-indigo-600 hover:underline">${carrier.CSD_MOBILE}</a>` : ''}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500">Accounts (Name / Mobile)</span>
+                            <span class="text-gray-800 text-xs">${carrier.ACCOUNTS_NAME || '—'} ${carrier.ACCOUNTS_MOBILE ? `<br><a href="tel:${carrier.ACCOUNTS_MOBILE}" class="font-mono text-indigo-600 hover:underline">${carrier.ACCOUNTS_MOBILE}</a>` : ''}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500">Area Manager (Name / Mobile)</span>
+                            <span class="text-gray-800 text-xs">${carrier.AREA_MANAGER_NAME || '—'} ${carrier.AREA_MANAGER_MOBILE ? `<br><a href="tel:${carrier.AREA_MANAGER_MOBILE}" class="font-mono text-indigo-600 hover:underline">${carrier.AREA_MANAGER_MOBILE}</a>` : ''}</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500">Operations / Hub Mobile</span>
+                            <span class="font-mono text-gray-800 text-xs">${carrier.OPS_MOBILE ? `<a href="tel:${carrier.OPS_MOBILE}" class="text-indigo-600 hover:underline">${carrier.OPS_MOBILE}</a>` : '—'}</span>
+                        </div>
+                        <div class="col-span-2 md:col-span-3">
+                            <span class="block text-xs font-semibold text-gray-500">Area Groups (WhatsApp / Regional)</span>
+                            <span class="font-mono text-xs text-gray-700 break-all">${_jsonStr(carrier.AREA_GROUPS) || '—'}</span>
                         </div>
                     </div>
                 </div>
@@ -365,10 +515,49 @@ const AdminCarriers = (() => {
                             <span class="block text-xs font-semibold text-gray-500">TDS Section</span>
                             <span class="font-mono font-bold text-indigo-700">${carrier.TDS_SECTION || '194C'}</span>
                         </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500">GST Mode (GST_INC)</span>
+                            <span class="font-mono font-bold text-gray-800">${carrier.GST_INC || 'E'}</span>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Section 6: Double-Entry Ledger Mechanics & Audit Trail -->
+                ${canSeeCommercials ? `
+                <!-- Section 6: Commercials, CN & Surcharges -->
+                <div class="border-t pt-3.5">
+                    <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2.5">6. Commercials, CN &amp; Surcharges</h4>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                        <div><span class="block text-xs font-semibold text-gray-500">Bill Cycle</span><span class="font-mono text-gray-800">${carrier.BILL_CYCLE || '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">Fuel Surcharge</span><span class="font-mono text-gray-800">${_pctDisplay(carrier.FUEL_CHARGES)}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">Dev Charges</span><span class="font-mono text-gray-800">${_pctDisplay(carrier.DEV_CHARGES)}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">Packing / Credit / Late %</span><span class="font-mono text-xs text-gray-800">₹${carrier.PACKING_CHARGES ?? 0} | ${carrier.CREDIT_DAYS ?? '—'}d | ${carrier.LATE_INTEREST_PCT ?? '—'}%</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN STD / Sticker</span><span class="font-mono text-gray-800">₹${carrier.CN_STD ?? '—'} / ₹${carrier.CN_STD_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN PRAX / Sticker</span><span class="font-mono text-gray-800">₹${carrier.CN_PRAX ?? '—'} / ₹${carrier.CN_PRAX_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN VAS / Sticker</span><span class="font-mono text-gray-800">₹${carrier.CN_VAS ?? '—'} / ₹${carrier.CN_VAS_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN PRO / Sticker</span><span class="font-mono text-gray-800">₹${carrier.CN_PRO ?? '—'} / ₹${carrier.CN_PRO_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">CN INTL / Sticker</span><span class="font-mono text-gray-800">₹${carrier.CN_INTL ?? '—'} / ₹${carrier.CN_INTL_STICKER ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">COD % / Min</span><span class="font-mono text-gray-800">${_pctDisplay(carrier.PCT_COD_IF)} / ₹${carrier.COD_MIN_CHARGE ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">To-Pay % / Flat</span><span class="font-mono text-gray-800">${_pctDisplay(carrier.PCT_TOPAY_IF)} / ₹${carrier.TOPAY_CHARGES ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">FOV % / Min / Bounce</span><span class="font-mono text-gray-800">${_pctDisplay(carrier.PCT_FOV_IF)} / ₹${carrier.FOV_MIN_CHARGE ?? '—'} / ₹${carrier.CHEQUE_BOUNCE_CHARGE ?? '—'}</span></div>
+                    </div>
+                </div>
+
+                <!-- Section 7: Volumetric, Slabs & Policy Rules -->
+                <div class="border-t pt-3.5">
+                    <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2.5">7. Volumetric, Slabs &amp; Policy Rules</h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                        <div class="bg-gray-50 p-2 rounded border border-gray-200"><span class="font-semibold text-gray-600 block">Volumetric Divisors:</span><span class="font-mono text-gray-800 break-all">${_jsonStr(carrier.VOL_DIVISORS) || '—'}</span></div>
+                        <div class="bg-gray-50 p-2 rounded border border-gray-200"><span class="font-semibold text-gray-600 block">North Volumetric Divisors:</span><span class="font-mono text-gray-800 break-all">${_jsonStr(carrier.VOL_DIVISORS_NORTH) || '—'}</span></div>
+                        <div class="bg-gray-50 p-2 rounded border border-gray-200"><span class="font-semibold text-gray-600 block">Min Weight (RESP_MIN_WT) &amp; Heavy Piece:</span><span class="font-mono text-gray-800 break-all">${_jsonStr(carrier.RESP_MIN_WT) || '—'} | ${_jsonStr(carrier.HEAVY_PIECE_HANDLING) || '—'}</span></div>
+                        <div class="bg-gray-50 p-2 rounded border border-gray-200"><span class="font-semibold text-gray-600 block">COD Slabs / Software Slabs:</span><span class="font-mono text-gray-800 break-all">${_jsonStr(carrier.COD_SLABS) || '—'} | ${_jsonStr(carrier.SOFTWARE_SLABS) || '—'}</span></div>
+                        <div class="bg-gray-50 p-2 rounded border border-gray-200"><span class="font-semibold text-gray-600 block">FOV Owner / Carrier Slabs:</span><span class="font-mono text-gray-800 break-all">${_jsonStr(carrier.FOV_OWNER_SLABS) || '—'} | ${_jsonStr(carrier.FOV_CARRIER_SLABS) || '—'}</span></div>
+                        <div class="bg-gray-50 p-2 rounded border border-gray-200"><span class="font-semibold text-gray-600 block">ODA / Extra Surcharges / Liability:</span><span class="font-mono text-gray-800 break-all">${_jsonStr(carrier.ODA_CHARGES) || '—'} | ${_jsonStr(carrier.EXTRA_SURCHARGES) || '—'} | ${_jsonStr(carrier.LIABILITY_RULES) || '—'}</span></div>
+                    </div>
+                </div>
+
+                ` : ''}
+
+                <!-- Section 8: Double-Entry Ledger Mechanics & Audit Trail -->
                 <div class="border-t pt-3.5">
                     <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
                         <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
@@ -399,6 +588,7 @@ const AdminCarriers = (() => {
                         </div>
                     </div>
                 </div>
+                ${ratesTableHtml}
             </div>` : '';
 
         // ── Edit Mode Form HTML ───────────────────────────────────────────────
@@ -498,11 +688,14 @@ const AdminCarriers = (() => {
                     </div>
                 </div>
 
-                <!-- Section 3: Contact & Communication -->
+                <!-- Section 3: Contact, Escalation & Area Groups -->
                 <div class="border border-indigo-100 rounded-xl p-4 bg-white shadow-sm space-y-4">
-                    <div class="flex items-center gap-2 border-b border-indigo-50 pb-2">
-                        <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">3</span>
-                        <h3 class="text-sm font-bold text-gray-900 tracking-wide uppercase">Section 3: Contact &amp; Communication</h3>
+                    <div class="flex items-center justify-between border-b border-indigo-50 pb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">3</span>
+                            <h3 class="text-sm font-bold text-gray-900 tracking-wide uppercase">Section 3: Contact, Escalation &amp; Area Groups</h3>
+                        </div>
+                        ${isEdit ? `<button type="button" class="carriers-section-update-btn btn btn-sm px-3 py-1 text-xs">Update Section 3</button>` : ''}
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <div>
@@ -528,6 +721,66 @@ const AdminCarriers = (() => {
                             <input type="text" name="CONTACT_MOBILE" placeholder="91XXXXXXXXXX" maxlength="12"
                                 value="${carrier?.CONTACT_MOBILE || ''}"
                                 class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">CRM Name</label>
+                            <input type="text" name="CRM_NAME" placeholder="CRM Contact Name"
+                                value="${carrier?.CRM_NAME || ''}"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">CRM Mobile</label>
+                            <input type="text" name="CRM_MOBILE" placeholder="91XXXXXXXXXX" maxlength="12"
+                                value="${carrier?.CRM_MOBILE || ''}"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">CSD Name</label>
+                            <input type="text" name="CSD_NAME" placeholder="CSD Support Name"
+                                value="${carrier?.CSD_NAME || ''}"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">CSD Mobile</label>
+                            <input type="text" name="CSD_MOBILE" placeholder="91XXXXXXXXXX" maxlength="12"
+                                value="${carrier?.CSD_MOBILE || ''}"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Accounts Name</label>
+                            <input type="text" name="ACCOUNTS_NAME" placeholder="Accounts Contact"
+                                value="${carrier?.ACCOUNTS_NAME || ''}"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Accounts Mobile</label>
+                            <input type="text" name="ACCOUNTS_MOBILE" placeholder="91XXXXXXXXXX" maxlength="12"
+                                value="${carrier?.ACCOUNTS_MOBILE || ''}"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Area Manager Name</label>
+                            <input type="text" name="AREA_MANAGER_NAME" placeholder="Area / Regional Manager"
+                                value="${carrier?.AREA_MANAGER_NAME || ''}"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Area Manager Mobile</label>
+                            <input type="text" name="AREA_MANAGER_MOBILE" placeholder="91XXXXXXXXXX" maxlength="12"
+                                value="${carrier?.AREA_MANAGER_MOBILE || ''}"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Operations / Hub Mobile</label>
+                            <input type="text" name="OPS_MOBILE" placeholder="91XXXXXXXXXX" maxlength="12"
+                                value="${carrier?.OPS_MOBILE || ''}"
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Area Groups (WhatsApp / Regional JSON or CSV)</label>
+                            <input type="text" name="AREA_GROUPS" placeholder='e.g. ["UP West Ops", "Delhi Hub"]'
+                                value='${_jsonStr(carrier?.AREA_GROUPS).replace(/'/g, "&#39;")}'
+                                class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
                         </div>
                     </div>
                 </div>
@@ -607,7 +860,7 @@ const AdminCarriers = (() => {
                             </select>
                             <span class="text-[10px] text-gray-400 block mt-0.5">GTA courier billing under Section 9(3) of CGST Act</span>
                         </div>
-                        <div class="md:col-span-3">
+                        <div class="md:col-span-2">
                             <label class="block mb-1 text-xs font-semibold text-gray-700">TDS Section (Withholding Tax)</label>
                             <select name="TDS_SECTION" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block w-full p-2.5">
                                 ${[
@@ -620,8 +873,101 @@ const AdminCarriers = (() => {
                             </select>
                             <span class="text-[10px] text-gray-400 block mt-0.5">Transporter TDS is auto-withheld into COA #2040</span>
                         </div>
+                        <div class="md:col-span-1">
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">GST Mode (GST_INC)</label>
+                            <select name="GST_INC" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5">
+                                <option value="E" ${(carrier?.GST_INC || 'E') === 'E' ? 'selected' : ''}>E — Exclusive</option>
+                                <option value="I" ${carrier?.GST_INC === 'I' ? 'selected' : ''}>I — Inclusive</option>
+                                <option value="N" ${carrier?.GST_INC === 'N' ? 'selected' : ''}>N — Nil / Exempt</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
+
+                ${canSeeCommercials ? `
+                <!-- Section 6: Commercials, CN & Surcharges -->
+                <div class="border border-indigo-100 rounded-xl p-4 bg-white shadow-sm space-y-4">
+                    <div class="flex items-center justify-between border-b border-indigo-50 pb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">6</span>
+                            <h3 class="text-sm font-bold text-gray-900 tracking-wide uppercase">Section 6: Commercials, CN &amp; Surcharges</h3>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="carriersFillDefaultsBtn" class="btn-ghost btn-sm px-3 py-1 text-xs border border-indigo-200 text-indigo-700 hover:bg-indigo-50">Fill Default Fields (Max)</button>
+                            ${isEdit ? `<button type="button" class="carriers-section-update-btn btn btn-sm px-3 py-1 text-xs">Update Section 6</button>` : ''}
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-6 gap-4">
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Bill Cycle</label>
+                            <select name="BILL_CYCLE" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5">
+                                ${['', 'WEEKLY', 'FORTNIGHT', 'MONTHLY'].map(bc => `<option value="${bc}" ${(carrier?.BILL_CYCLE || '') === bc ? 'selected' : ''}>${bc || '— Select —'}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Fuel Surcharge (%)</label>
+                            <input type="number" step="any" name="FUEL_CHARGES" value="${_pctInput(carrier?.FUEL_CHARGES)}" placeholder="e.g. 22" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Dev Charges (%)</label>
+                            <input type="number" step="any" name="DEV_CHARGES" value="${_pctInput(carrier?.DEV_CHARGES)}" placeholder="e.g. 5" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Packing Charges (₹)</label>
+                            <input type="number" step="any" name="PACKING_CHARGES" value="${carrier?.PACKING_CHARGES ?? ''}" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Credit Days</label>
+                            <input type="number" name="CREDIT_DAYS" value="${carrier?.CREDIT_DAYS ?? ''}" placeholder="7" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div>
+                            <label class="block mb-1 text-xs font-semibold text-gray-700">Late Interest (%)</label>
+                            <input type="number" step="any" name="LATE_INTEREST_PCT" value="${carrier?.LATE_INTEREST_PCT ?? ''}" placeholder="18" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5 font-mono">
+                        </div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN STD (₹)</label><input type="number" step="any" name="CN_STD" value="${carrier?.CN_STD ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN STD Sticker (₹)</label><input type="number" step="any" name="CN_STD_STICKER" value="${carrier?.CN_STD_STICKER ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN PRAX (₹)</label><input type="number" step="any" name="CN_PRAX" value="${carrier?.CN_PRAX ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN PRAX Sticker (₹)</label><input type="number" step="any" name="CN_PRAX_STICKER" value="${carrier?.CN_PRAX_STICKER ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN VAS (₹)</label><input type="number" step="any" name="CN_VAS" value="${carrier?.CN_VAS ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN VAS Sticker (₹)</label><input type="number" step="any" name="CN_VAS_STICKER" value="${carrier?.CN_VAS_STICKER ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN PRO (₹)</label><input type="number" step="any" name="CN_PRO" value="${carrier?.CN_PRO ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN PRO Sticker (₹)</label><input type="number" step="any" name="CN_PRO_STICKER" value="${carrier?.CN_PRO_STICKER ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN INTL (₹)</label><input type="number" step="any" name="CN_INTL" value="${carrier?.CN_INTL ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">CN INTL Sticker (₹)</label><input type="number" step="any" name="CN_INTL_STICKER" value="${carrier?.CN_INTL_STICKER ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">COD %</label><input type="number" step="any" name="PCT_COD_IF" value="${_pctInput(carrier?.PCT_COD_IF)}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">COD Min (₹)</label><input type="number" step="any" name="COD_MIN_CHARGE" value="${carrier?.COD_MIN_CHARGE ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">To-Pay %</label><input type="number" step="any" name="PCT_TOPAY_IF" value="${_pctInput(carrier?.PCT_TOPAY_IF)}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">To-Pay Flat (₹)</label><input type="number" step="any" name="TOPAY_CHARGES" value="${carrier?.TOPAY_CHARGES ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">FOV %</label><input type="number" step="any" name="PCT_FOV_IF" value="${_pctInput(carrier?.PCT_FOV_IF)}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">FOV Min (₹)</label><input type="number" step="any" name="FOV_MIN_CHARGE" value="${carrier?.FOV_MIN_CHARGE ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">Cheque Bounce (₹)</label><input type="number" step="any" name="CHEQUE_BOUNCE_CHARGE" value="${carrier?.CHEQUE_BOUNCE_CHARGE ?? ''}" class="bg-gray-50 border border-gray-300 text-sm rounded-lg block w-full p-2.5 font-mono"></div>
+                    </div>
+                </div>
+
+                <!-- Section 7: Volumetric, Slabs & Policy Rules -->
+                <div class="border border-indigo-100 rounded-xl p-4 bg-white shadow-sm space-y-4">
+                    <div class="flex items-center justify-between border-b border-indigo-50 pb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">7</span>
+                            <h3 class="text-sm font-bold text-gray-900 tracking-wide uppercase">Section 7: Volumetric, Slabs &amp; Policy Rules (JSON)</h3>
+                        </div>
+                        ${isEdit ? `<button type="button" class="carriers-section-update-btn btn btn-sm px-3 py-1 text-xs">Update Section 7</button>` : ''}
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">Volumetric Divisors (All Modes)</label><input type="text" name="VOL_DIVISORS" value='${_jsonStr(carrier?.VOL_DIVISORS).replace(/'/g, "&#39;")}' placeholder='{"STD":5000,"SURFACE":5000,"AIR":6000}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">Volumetric Divisors (North Override)</label><input type="text" name="VOL_DIVISORS_NORTH" value='${_jsonStr(carrier?.VOL_DIVISORS_NORTH).replace(/'/g, "&#39;")}' placeholder='{"STD":5000,"SURFACE":5000,"AIR":6000}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">Min Weight (RESP_MIN_WT)</label><input type="text" name="RESP_MIN_WT" value='${_jsonStr(carrier?.RESP_MIN_WT).replace(/'/g, "&#39;")}' placeholder='{"AIR":2,"SURFACE":2}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">Heavy Piece Handling</label><input type="text" name="HEAVY_PIECE_HANDLING" value='${_jsonStr(carrier?.HEAVY_PIECE_HANDLING).replace(/'/g, "&#39;")}' placeholder='{"gt_kg":30,"per_kg":5}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">COD Slabs</label><input type="text" name="COD_SLABS" value='${_jsonStr(carrier?.COD_SLABS).replace(/'/g, "&#39;")}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">Software Slabs</label><input type="text" name="SOFTWARE_SLABS" value='${_jsonStr(carrier?.SOFTWARE_SLABS).replace(/'/g, "&#39;")}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">FOV Owner Slabs</label><input type="text" name="FOV_OWNER_SLABS" value='${_jsonStr(carrier?.FOV_OWNER_SLABS).replace(/'/g, "&#39;")}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">FOV Carrier Slabs</label><input type="text" name="FOV_CARRIER_SLABS" value='${_jsonStr(carrier?.FOV_CARRIER_SLABS).replace(/'/g, "&#39;")}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">ODA Charges</label><input type="text" name="ODA_CHARGES" value='${_jsonStr(carrier?.ODA_CHARGES).replace(/'/g, "&#39;")}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div><label class="block mb-1 text-xs font-semibold text-gray-700">Extra Surcharges</label><input type="text" name="EXTRA_SURCHARGES" value='${_jsonStr(carrier?.EXTRA_SURCHARGES).replace(/'/g, "&#39;")}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                        <div class="md:col-span-2"><label class="block mb-1 text-xs font-semibold text-gray-700">Liability Rules</label><input type="text" name="LIABILITY_RULES" value='${_jsonStr(carrier?.LIABILITY_RULES).replace(/'/g, "&#39;")}' class="bg-gray-50 border border-gray-300 text-xs rounded-lg block w-full p-2.5 font-mono"></div>
+                    </div>
+                </div>
+                ` : ''}
 
                 <!-- Section 6: Double-Entry Subledger Automation Notice -->
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 flex items-center gap-3">
@@ -827,12 +1173,16 @@ const AdminCarriers = (() => {
             _handleRequest('delete', code);
         });
 
-        // Form submit
+        // Form submit & per-section update buttons
         const form = document.getElementById('carriersForm');
         form?.addEventListener('submit', e => {
             e.preventDefault();
             _handleRequest('submit');
         });
+        view.querySelectorAll('.carriers-section-update-btn').forEach(btn => {
+            btn.addEventListener('click', () => _handleRequest('submit'));
+        });
+        view.querySelector('#carriersFillDefaultsBtn')?.addEventListener('click', _fillDefaultCarrierFields);
     }
 
     // ── Handle Request (Write / Delete) ───────────────────────────────────────
@@ -850,7 +1200,14 @@ const AdminCarriers = (() => {
 
         if (action === 'submit') {
             const form = document.getElementById('carriersForm');
-            new FormData(form).forEach((v, k) => { data[k] = v; });
+            new FormData(form).forEach((v, k) => {
+                if (PERCENT_FIELDS.includes(k) && v !== '') {
+                    const num = parseFloat(v);
+                    data[k] = isNaN(num) ? v : +(num / 100).toFixed(6);
+                } else {
+                    data[k] = v;
+                }
+            });
         } else {
             data.COMPANY_CODE = targetCode || document.getElementById('carriersCode')?.value;
         }
@@ -874,6 +1231,7 @@ const AdminCarriers = (() => {
             // Refresh appData & re-render
             const appData = await getAppData();
             _allCarriers = Object.values(appData?.CARRIERS || {});
+            _allRates    = appData?.RATES || {};
             _renderList(_allCarriers);
 
             if (action === 'delete') {
@@ -976,6 +1334,7 @@ const AdminCarriers = (() => {
 
         const appData = await getAppData();
         _allCarriers = Object.values(appData?.CARRIERS || {});
+        _allRates    = appData?.RATES || {};
         _renderList(_allCarriers);
 
         if (_allCarriers.length > 0) {

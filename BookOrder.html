@@ -484,26 +484,26 @@
                             </button>
                         </div>
                         <!-- Additional Options Checkboxes -->
-                        <div class="flex border border-gray-400 p-2">
-                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                        <div class="flex flex-wrap items-center justify-evenly sm:justify-between gap-x-3 gap-y-2 border border-gray-400 p-2 rounded">
+                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
                                 <input id="opt_fright_zero" type="checkbox" name="booking_options" value="fright_zero" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500" checked>
-                                <span class="text-sm text-gray-700">FrightZero</span>
+                                <span class="text-sm text-gray-700 whitespace-nowrap">FrightZero</span>
                             </label>
-                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
                                 <input id="opt_consignor" type="checkbox" name="booking_options" value="consignor" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500" checked>
-                                <span class="text-sm text-gray-700">Consignor</span>
+                                <span class="text-sm text-gray-700 whitespace-nowrap">Consignor</span>
                             </label>
-                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
                                 <input id="opt_consignee" type="checkbox" name="booking_options" value="consignee" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
-                                <span class="text-sm text-gray-700">Consignee</span>
+                                <span class="text-sm text-gray-700 whitespace-nowrap">Consignee</span>
                             </label>
-                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
                                 <input id="opt_client" type="checkbox" name="booking_options" value="client" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
-                                <span class="text-sm text-gray-700">Client</span>
+                                <span class="text-sm text-gray-700 whitespace-nowrap">Client</span>
                             </label>
-                            <label class="flex flex-1 items-center gap-1 cursor-pointer">
+                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
                                 <input id="opt_groups" type="checkbox" name="booking_options" value="groups" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500" checked>
-                                <span class="text-sm text-gray-700">Groups</span>
+                                <span class="text-sm text-gray-700 whitespace-nowrap">Groups</span>
                             </label>
                         </div>
                         <!-- Inline Message Display Area -->
@@ -668,23 +668,31 @@
             <div class="flex flex-col md:flex-row border-b border-gray-400">
                 <!-- Left: Summary -->
                 <div class="w-full md:w-1/2 border-r border-gray-400">
-                    <div id="summarySection" class="p-4 bg-white">
-                        <div class="grid grid-cols-4 gap-4 text-center">
-                            <div>
-                                <p class="text-sm text-gray-500">WEIGHT</p>
-                                <p id="display_weight" class="text-lg font-bold text-gray-800">---</p>
+                    <div id="summarySection" class="p-3 sm:p-4 bg-white">
+                        <div id="summaryGrid" class="flex items-start justify-between gap-2 sm:gap-4 text-center">
+                            <div class="flex-1 min-w-0">
+                                <p class="text-[11px] sm:text-sm text-gray-500">WEIGHT</p>
+                                <p id="display_weight" class="text-sm sm:text-lg font-bold text-gray-800">---</p>
                             </div>
-                            <div>
-                                <p class="text-sm text-gray-500">CHG_WT</p>
-                                <p id="display_chg_wt" class="text-lg font-bold text-gray-800">---</p>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-[11px] sm:text-sm text-gray-500">CHG_WT</p>
+                                <p id="display_chg_wt" class="text-sm sm:text-lg font-bold text-gray-800">---</p>
                             </div>
-                            <div>
-                                <p class="text-sm text-gray-500">PIECES</p>
-                                <p id="display_pieces" class="text-lg font-bold text-gray-800">---</p>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-[11px] sm:text-sm text-gray-500">PIECES</p>
+                                <p id="display_pieces" class="text-sm sm:text-lg font-bold text-gray-800">---</p>
                             </div>
-                            <div>
-                                <p class="text-sm text-gray-500">VALUE</p>
-                                <p id="display_value" class="text-lg font-bold text-gray-800">---</p>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-[11px] sm:text-sm text-gray-500">VALUE</p>
+                                <p id="display_value" class="text-sm sm:text-lg font-bold text-gray-800">---</p>
+                            </div>
+                            <div id="summaryCostCol" class="hidden flex-1 min-w-0">
+                                <p class="text-[11px] sm:text-sm text-gray-500 inline-flex items-center justify-center gap-1">
+                                    COST
+                                    <button type="button" id="carrierCostInfoBtn" title="Carrier Cost Breakdown"
+                                        class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-indigo-100 text-indigo-700 hover:bg-indigo-200 text-[10px] font-bold leading-none">i</button>
+                                </p>
+                                <p id="display_buy_cost" class="text-sm sm:text-lg font-bold text-indigo-700">---</p>
                             </div>
                         </div>
                     </div>
@@ -862,7 +870,21 @@
     <script src="core/layout.js"></script>
     <script src="core/uploader-image.js"></script>
     <script src="utils/uploader-camera.js"></script>
+    <!-- Carrier Cost Breakdown Popup (Manager+ only) -->
+    <div id="carrierCostModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4" style="overscroll-behavior: contain;">
+        <div class="bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden" style="width: 96%; max-width: 680px; max-height: 86vh; display: flex; flex-direction: column;">
+            <div class="flex items-center justify-between px-4 py-3 bg-indigo-50 border-b border-indigo-100" style="flex-shrink: 0;">
+                <h3 class="text-sm font-bold text-indigo-900 uppercase tracking-wide">Carrier Cost Breakdown</h3>
+                <button type="button" id="closeCarrierCostModalBtn" class="text-gray-500 hover:text-gray-800 text-lg font-bold leading-none px-1">&times;</button>
+            </div>
+            <div id="carrierCostModalBody" class="p-4 text-sm space-y-3" style="overflow-y: auto; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain;">
+                <p class="text-gray-500 text-center py-4">Select a carrier and enter weight to view cost breakdown.</p>
+            </div>
+        </div>
+    </div>
+
     <script src="utils/calculations.js"></script>
+    <script src="utils/carrier_calc.js"></script>
     <script src="utils/invoice-utils.js"></script>
     <script src="core/book-order.js"></script>
     <script src="jawaS/shipments.js"></script>

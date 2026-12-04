@@ -154,7 +154,8 @@ window._pushShipmentsHistoryState = _pushShipmentsHistoryState;
 
 function _applyRoleVisibility() {
     const userRole = (typeof getUser === 'function' && getUser()?.ROLE) || 'GUEST';
-    const isStaffPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isStaffPlus   = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['MANAGER'] || 50);
     const acTile = document.querySelector('.tile[data-tile="assign-carrier"]');
     if (acTile) {
         acTile.style.display = isStaffPlus ? '' : 'none';
@@ -186,7 +187,8 @@ function showSplitView(label) {
 
 function handleAssignCarrierTile(fromHistory = false) {
     const userRole = (typeof getUser === 'function' && getUser()?.ROLE) || 'GUEST';
-    const isStaffPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isStaffPlus   = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['MANAGER'] || 50);
     if (!isStaffPlus) {
         showNotification('Access denied: Staff+ permission required', 'error');
         return;
@@ -212,7 +214,8 @@ function handleTileClick(tile, fromHistory = false) {
     // Special case: assign-carrier opens its own dedicated view (Staff+ only)
     if (tile === 'assign-carrier') {
         const userRole = (typeof getUser === 'function' && getUser()?.ROLE) || 'GUEST';
-        const isStaffPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+        const isStaffPlus   = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['MANAGER'] || 50);
         if (!isStaffPlus) {
             showNotification('Access denied: Staff+ permission required', 'error');
             return;
@@ -872,7 +875,8 @@ function renderShipmentDetails(order) {
     h += `</table>`;
 
     const userRole    = (typeof getUser === 'function' && getUser()?.ROLE) || 'GUEST';
-    const isStaffPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isStaffPlus   = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['MANAGER'] || 50);
     const canDelete   = (ROLE_LEVELS[userRole] || 0) >= ROLE_LEVELS['ADMIN'];
 
     const infoBtn  = isStaffPlus ? `<button id="chargesInfoBtn" title="Charges Breakdown" class="p-1.5 text-blue-600 rounded hover:bg-blue-50 transition-colors"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button>` : '';
@@ -967,7 +971,8 @@ function renderShipmentDetails(order) {
 // --- SHOW CHARGES BREAKDOWN MODAL ---
 function showShipmentCharges(orderOrRef) {
     const userRole    = (typeof getUser === 'function' && getUser()?.ROLE) || 'GUEST';
-    const isStaffPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isStaffPlus   = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['MANAGER'] || 50);
     if (!isStaffPlus) {
         showNotification('Access denied: Staff+ permission required', 'error');
         return;
@@ -1184,7 +1189,47 @@ function showShipmentCharges(orderOrRef) {
         </div>
     `;
 
-    body.innerHTML = invoiceInfoHtml + desktopTable + mobileCards;
+    let buyCostHtml = '';
+    if (isManagerPlus) {
+        const buyTotal  = +order.TOTAL_BUY_COST || 0;
+        const sellTotal = +order.TOTAL || 0;
+        const margin    = sellTotal - buyTotal;
+        const buyRows = [
+            { label: 'Buy Freight',      val: +order.BUY_FREIGHT || 0 },
+            { label: 'Buy CN Cost',      val: +order.BUY_CN_COST || 0 },
+            { label: 'Buy Fuel + Dev',   val: +order.BUY_FUEL_DEV || 0 },
+            { label: 'Buy VAS',          val: +order.BUY_VAS || 0 },
+            { label: 'Other Buy Cost',   val: +order.OTHER_BUY_COST || 0 },
+            { label: 'Buy GST',          val: +order.BUY_GST || 0 },
+        ];
+        buyCostHtml = `
+            <details class="mt-4 border border-indigo-200 rounded-xl bg-indigo-50/40 overflow-hidden">
+                <summary class="cursor-pointer px-3.5 py-2.5 flex items-center justify-between text-xs font-bold text-indigo-900 bg-indigo-50 hover:bg-indigo-100/70 select-none">
+                    <span>Carrier Buy Cost (${order.CARRIER || '—'})</span>
+                    <span class="font-mono flex items-center gap-2">
+                        <span>₹${fmt(buyTotal)}</span>
+                        <span class="text-[11px] px-1.5 py-0.5 rounded ${margin >= 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">
+                            Margin: ₹${fmt(margin)}
+                        </span>
+                    </span>
+                </summary>
+                <div class="p-3 bg-white border-t border-indigo-100 text-xs space-y-1.5">
+                    ${buyRows.map(r => `
+                        <div class="flex justify-between items-center py-1 border-b border-gray-100">
+                            <span class="text-gray-600">${r.label}</span>
+                            <span class="font-mono font-semibold text-gray-800">₹${fmt(r.val)}</span>
+                        </div>
+                    `).join('')}
+                    <div class="flex justify-between items-center pt-1.5 font-bold text-indigo-900 text-sm">
+                        <span>Total Buy Cost</span>
+                        <span class="font-mono">₹${fmt(buyTotal)}</span>
+                    </div>
+                </div>
+            </details>
+        `;
+    }
+
+    body.innerHTML = invoiceInfoHtml + desktopTable + mobileCards + buyCostHtml;
     modal.classList.remove('hidden');
 }
 window.showShipmentCharges = showShipmentCharges;
@@ -2003,7 +2048,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (initialHash) {
             let targetTile = initialHash.replace(/-detail$/, '');
             const userRole = (typeof getUser === 'function' && getUser()?.ROLE) || 'GUEST';
-            const isStaffPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+            const isStaffPlus   = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['MANAGER'] || 50);
             if (targetTile === 'assign-carrier' && !isStaffPlus) targetTile = 'all';
             if (targetTile === 'assign-carrier' || document.querySelector(`.tile[data-tile="${targetTile}"]`)) {
                 handleTileClick(targetTile);
@@ -2018,7 +2064,8 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (state.view === 'split') {
             let targetTile = state.tile;
             const userRole = (typeof getUser === 'function' && getUser()?.ROLE) || 'GUEST';
-            const isStaffPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+            const isStaffPlus   = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['MANAGER'] || 50);
             if (targetTile === 'assign-carrier' && !isStaffPlus) targetTile = 'all';
             if (activeTileFilter !== targetTile) {
                 handleTileClick(targetTile, true);
@@ -2030,7 +2077,8 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (state.view === 'detail') {
             let targetTile = state.tile;
             const userRole = (typeof getUser === 'function' && getUser()?.ROLE) || 'GUEST';
-            const isStaffPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+            const isStaffPlus   = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['STAFF'] || 10);
+    const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['MANAGER'] || 50);
             if (targetTile === 'assign-carrier' && !isStaffPlus) targetTile = 'all';
             if (activeTileFilter !== targetTile) {
                 handleTileClick(targetTile, true);

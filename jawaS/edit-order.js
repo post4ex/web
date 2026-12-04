@@ -48,9 +48,19 @@ document.addEventListener('DOMContentLoaded', () => {
     let wasModeUnlocked = false;
 
     // --- ROLE ---
-    const userRole  = getUser().ROLE || 'GUEST';
-    const isClient  = (ROLE_LEVELS[userRole] || 0) < ROLE_LEVELS['STAFF'];
-    const canDelete = (ROLE_LEVELS[userRole] || 0) >= ROLE_LEVELS['ADMIN'];
+    const userRole      = getUser().ROLE || 'GUEST';
+    const isClient      = (ROLE_LEVELS[userRole] || 0) < ROLE_LEVELS['STAFF'];
+    const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= ROLE_LEVELS['MANAGER'];
+    const canDelete     = (ROLE_LEVELS[userRole] || 0) >= ROLE_LEVELS['ADMIN'];
+
+    let currentCarrierBuyCost = null;
+    window._getCurrentCarrierBuyCost = () => currentCarrierBuyCost;
+
+    // Show COST + info icon column ONLY for Manager+
+    const summaryCostCol = document.getElementById('summaryCostCol');
+    if (isManagerPlus && summaryCostCol) {
+        summaryCostCol.classList.remove('hidden');
+    }
     let userMadeInitialModeChoice = false;
     let appData = {};
     let consignmentBoxes = [];
@@ -275,6 +285,179 @@ document.addEventListener('DOMContentLoaded', () => {
         updateDisplayTables();
     }
 
+    function updateCarrierBuyCost() {
+        const carrierCode = carrierSelect?.value?.trim() || '';
+        const carrierObj  = carrierCode && appData?.CARRIERS
+            ? (appData.CARRIERS[carrierCode] || Object.values(appData.CARRIERS).find(c => c && c.COMPANY_CODE === carrierCode))
+            : null;
+        const zone        = selectedContacts.receiver?.ZONE || '';
+        const mode        = transportTypeSelect?.value || '';
+        const actualWgt   = parseFloat(summaryTotals.totalWgt) || 0;
+
+        if (window.CarrierCalc && carrierObj && mode && zone && actualWgt > 0) {
+            currentCarrierBuyCost = window.CarrierCalc.calculateCarrierBuyCost({
+                carrierDetails: carrierObj,
+                ratesData:      appData.RATES,
+                mode,
+                receiverZone:   zone,
+                actualWeight:   actualWgt,
+                boxes:          consignmentBoxes,
+                declaredValue:  summaryTotals.totalAmount || 0,
+                options: {
+                    cod:   !!document.getElementById('payment_cod')?.checked,
+                    topay: !!document.getElementById('payment_topay')?.checked,
+                    fov:   !!document.getElementById('payment_fov')?.checked,
+                },
+            });
+        } else {
+            currentCarrierBuyCost = null;
+        }
+
+        if (isManagerPlus) {
+            const costEl = document.getElementById('display_buy_cost');
+            if (costEl) {
+                costEl.textContent = currentCarrierBuyCost
+                    ? Number(currentCarrierBuyCost.TOTAL_BUY_COST || 0).toFixed(2)
+                    : '---';
+            }
+        }
+    }
+
+    function openCarrierCostModal() {
+        if (!isManagerPlus) return;
+        const modal = document.getElementById('carrierCostModal');
+        const body  = document.getElementById('carrierCostModalBody');
+        if (!modal || !body) return;
+
+        if (!currentCarrierBuyCost) {
+            body.innerHTML = '<p class="text-gray-500 text-center py-4">Select carrier, mode, consignee &amp; weight first.</p>';
+        } else {
+            const c = currentCarrierBuyCost;
+            const b = c.breakdown || {};
+            const row = (lbl, val, sub = '') => `
+                <div class="flex justify-between items-center py-1 border-b border-gray-100">
+                    <span class="text-gray-600">${lbl}${sub ? ` <span class="text-[11px] text-gray-400">(${sub})</span>` : ''}</span>
+                    <span class="font-mono font-semibold text-gray-800">₹${Number(val || 0).toFixed(2)}</span>
+                </div>`;
+
+            const zone      = selectedContacts.receiver?.ZONE || '';
+            const mode      = transportTypeSelect?.value || '';
+            const actualWgt = parseFloat(summaryTotals.totalWgt) || 0;
+            const others    = [];
+            if (window.CarrierCalc && appData?.CARRIERS && mode && zone && actualWgt > 0) {
+                Object.values(appData.CARRIERS).forEach(otherObj => {
+                    if (!otherObj || !otherObj.COMPANY_CODE || otherObj.COMPANY_CODE === c.CARRIER) return;
+                    const res = window.CarrierCalc.calculateCarrierBuyCost({
+                        carrierDetails: otherObj,
+                        ratesData:      appData.RATES,
+                        mode,
+                        receiverZone:   zone,
+                        actualWeight:   actualWgt,
+                        boxes:          consignmentBoxes,
+                        declaredValue:  summaryTotals.totalAmount || 0,
+                        options: {
+                            cod:   !!document.getElementById('payment_cod')?.checked,
+                            topay: !!document.getElementById('payment_topay')?.checked,
+                            fov:   !!document.getElementById('payment_fov')?.checked,
+                        },
+                    });
+                    if (res && res.appliedRate !== null && res.appliedRate !== undefined && res.TOTAL_BUY_COST > 0) {
+                        others.push(res);
+                    }
+                });
+                others.sort((a, b2) => a.TOTAL_BUY_COST - b2.TOTAL_BUY_COST);
+            }
+
+            const othersHtml = others.length ? `
+                <div class="border-t border-gray-200 pt-3 mt-2">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Other Available Carriers (${others.length})</span>
+                        <span class="text-[11px] text-gray-400">Sorted lowest first</span>
+                    </div>
+                    <div class="space-y-2">
+                        ${others.map((o, idx) => {
+                            const isCheapest = idx === 0 && o.TOTAL_BUY_COST < c.TOTAL_BUY_COST;
+                            return `
+                                <div class="p-2.5 rounded-lg border ${isCheapest ? 'border-emerald-300 bg-emerald-50/50' : 'border-gray-200 bg-gray-50/70'}">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div>
+                                            <span class="font-bold font-mono text-gray-900 text-xs">${o.CARRIER}</span>
+                                            <span class="text-[11px] text-gray-500 font-mono ml-1">${o.rateUid} @ ₹${o.appliedRate}</span>
+                                            ${isCheapest ? '<span class="ml-1 text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-semibold">Cheapest</span>' : ''}
+                                        </div>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-mono font-bold text-sm ${isCheapest ? 'text-emerald-700' : 'text-indigo-700'}">₹${Number(o.TOTAL_BUY_COST).toFixed(2)}</span>
+                                            ${!isBookingLocked ? `<button type="button" class="switch-carrier-cost-btn text-[11px] px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 hover:bg-indigo-200 font-semibold" data-carrier="${o.CARRIER}">Use</button>` : ''}
+                                        </div>
+                                    </div>
+                                    <div class="text-[11px] text-gray-500 font-mono mt-1 flex flex-wrap gap-x-2 gap-y-0.5">
+                                        <span>Wt:${o.chargeableWeight}kg(÷${o.volDivisor})</span>
+                                        <span>Fr:₹${o.BUY_FREIGHT}</span>
+                                        <span>CN:₹${o.BUY_CN_COST}</span>
+                                        <span>F+D:₹${o.BUY_FUEL_DEV}</span>
+                                        <span>VAS:₹${o.BUY_VAS}</span>
+                                        <span>Oth:₹${o.OTHER_BUY_COST}</span>
+                                        <span>GST:₹${o.BUY_GST}</span>
+                                    </div>
+                                    ${o.warnings?.length ? `<div class="text-[10px] text-amber-700 mt-1">${o.warnings.join(', ')}</div>` : ''}
+                                </div>`;
+                        }).join('')}
+                    </div>
+                </div>` : `
+                <div class="border-t border-gray-200 pt-2.5 mt-2 text-xs text-gray-400 text-center">
+                    No other carriers have an active ${mode} rate for ${zone}.
+                </div>`;
+
+            body.innerHTML = `
+                <div class="bg-indigo-50/60 rounded-lg p-2.5 text-xs grid grid-cols-2 gap-1.5 border border-indigo-200">
+                    <div><span class="text-gray-500">Selected:</span> <strong class="font-mono text-indigo-900">${c.CARRIER}</strong></div>
+                    <div><span class="text-gray-500">Mode / Zone:</span> <strong class="font-mono">${c.MODE} / ${c.ZONE}</strong></div>
+                    <div><span class="text-gray-500">Actual / Vol:</span> <strong class="font-mono">${c.actualWeight} / ${c.volumetricWeight} kg</strong></div>
+                    <div><span class="text-gray-500">Carrier Chg Wt:</span> <strong class="font-mono text-indigo-700">${c.chargeableWeight} kg (÷${c.volDivisor})</strong></div>
+                    <div class="col-span-2"><span class="text-gray-500">Rate UID / Rate:</span> <strong class="font-mono">${c.rateUid} @ ₹${c.appliedRate ?? '—'}</strong>${c.addRate != null ? ` <span class="text-gray-400">(+₹${c.addRate}/500g)</span>` : ''}</div>
+                </div>
+                <div class="pt-1">
+                    ${row('BUY_FREIGHT', c.BUY_FREIGHT)}
+                    ${row('BUY_CN_COST', c.BUY_CN_COST)}
+                    ${row('BUY_FUEL_DEV', c.BUY_FUEL_DEV, `Fuel ₹${b.fuel || 0} + Dev ₹${b.dev || 0}`)}
+                    ${row('BUY_VAS', c.BUY_VAS, `COD ₹${b.cod || 0} + ToPay ₹${b.topay || 0} + FOV ₹${b.fov || 0}`)}
+                    ${row('OTHER_BUY_COST', c.OTHER_BUY_COST, `Heavy ₹${b.heavyPiece || 0} + Del ₹${b.delivery || 0} + Pack ₹${b.packing || 0}`)}
+                    ${row('BUY_GST', c.BUY_GST)}
+                    <div class="flex justify-between items-center pt-2 text-base font-bold text-indigo-900">
+                        <span>TOTAL_BUY_COST</span>
+                        <span class="font-mono">₹${Number(c.TOTAL_BUY_COST || 0).toFixed(2)}</span>
+                    </div>
+                </div>
+                ${c.warnings?.length ? `<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded p-2 text-xs">${c.warnings.join('<br>')}</div>` : ''}
+                ${othersHtml}
+            `;
+
+            body.querySelectorAll('.switch-carrier-cost-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const nextCarrier = btn.dataset.carrier;
+                    if (carrierSelect && nextCarrier) {
+                        carrierSelect.value = nextCarrier;
+                        carrierSelect.dispatchEvent(new Event('change'));
+                        openCarrierCostModal();
+                    }
+                });
+            });
+        }
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeCarrierCostModal() {
+        document.getElementById('carrierCostModal')?.classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+
+    document.getElementById('carrierCostInfoBtn')?.addEventListener('click', openCarrierCostModal);
+    document.getElementById('closeCarrierCostModalBtn')?.addEventListener('click', closeCarrierCostModal);
+    document.getElementById('carrierCostModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'carrierCostModal') closeCarrierCostModal();
+    });
+
     function updateAndDisplayCharges() {
         const frightVal = calculateFreight(
             transportTypeSelect.value,
@@ -300,6 +483,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const element = document.getElementById(`display_${key}`);
             if (element) element.textContent = charges[key];
         }
+        updateCarrierBuyCost();
         // Auto-save to CALC_HISTORY on Calculator page
         if (document.getElementById('calcHistoryList') && window.appDB) {
             if (!currentCalcUid) currentCalcUid = 'CALC_' + Date.now();
@@ -1279,6 +1463,7 @@ function renderLastBooked(ref) {
             modeChangeMessage.textContent = '';
         }
         checkMainDetailsAndToggleInputs();
+        updateCarrierBuyCost();
     });
 
     carrierSelect.addEventListener('change', () => {
@@ -1287,6 +1472,7 @@ function renderLastBooked(ref) {
             carrierSelect.classList.add('bg-gray-200', 'cursor-not-allowed');
         }
         checkMainDetailsAndToggleInputs();
+        updateCarrierBuyCost();
     });
 
     document.addEventListener('click', (e) => {
