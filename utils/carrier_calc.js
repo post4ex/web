@@ -201,9 +201,19 @@ const CarrierCalc = (() => {
 
         // 2. Weight ceiling & rate lookup
         const rateMap = _buildCarrierRateMap(ratesData, code);
-        let weightCeiling = (modeShort === 'E' || modeShort === 'P')
-            ? (chgWt <= 0.25 ? 0.25 : Math.ceil(chgWt * 2) / 2)
-            : Math.ceil(chgWt);
+        const weightChange = _num(carrierDetails.WEIGHT_CHANGE ?? extraRules.weight_change, 0);
+        let weightCeiling;
+        if (modeShort === 'E' || modeShort === 'P') {
+            if (chgWt <= 0.25) {
+                weightCeiling = 0.25;
+            } else if (weightChange > 0 && chgWt > weightChange) {
+                weightCeiling = Math.ceil(chgWt);
+            } else {
+                weightCeiling = Math.ceil(chgWt * 2) / 2;
+            }
+        } else {
+            weightCeiling = Math.ceil(chgWt);
+        }
 
         let buyFreight = 0;
         let rateUid = '---';
@@ -231,7 +241,7 @@ const CarrierCalc = (() => {
                         appliedRate = _num(baseRow[zoneKey]);
                         addRate = (addRow && addRow[zoneKey] != null) ? _num(addRow[zoneKey]) : null;
                         if (addRate !== null) {
-                            const extraSteps = Math.max(0, Math.ceil(chgWt * 2) - 1);
+                            const extraSteps = Math.max(0, Math.round(weightCeiling * 2) - 1);
                             buyFreight = appliedRate + extraSteps * addRate;
                         } else {
                             buyFreight = appliedRate;
@@ -294,9 +304,14 @@ const CarrierCalc = (() => {
 
         let topayAmt = 0;
         if (options.topay) {
-            const flatTopay = _num(carrierDetails.TOPAY_CHARGES, 0);
-            const pctTopay = buyFreight * _num(carrierDetails.PCT_TOPAY_IF, 0);
-            topayAmt = Math.max(flatTopay, pctTopay);
+            if (Array.isArray(extraRules.topay_slabs) && extraRules.topay_slabs.length) {
+                const slabTopay = _evalSlabList(extraRules.topay_slabs, buyFreight);
+                topayAmt = slabTopay !== null ? slabTopay : 0;
+            } else {
+                const flatTopay = _num(carrierDetails.TOPAY_CHARGES, 0);
+                const pctTopay = buyFreight * _num(carrierDetails.PCT_TOPAY_IF, 0);
+                topayAmt = Math.max(flatTopay, pctTopay);
+            }
         }
 
         let fovAmt = 0;

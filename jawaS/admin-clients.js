@@ -164,6 +164,22 @@ const AdminClients = (() => {
 
     function _can(role) { return window.AdminPage?.can(role); }
 
+    function _parseWpList(val) {
+        if (!val) return [];
+        if (Array.isArray(val)) {
+            return val.flatMap(item => _parseWpList(item)).filter(Boolean);
+        }
+        if (typeof val === 'string') {
+            const s = val.trim();
+            if (!s) return [];
+            if (s.startsWith('[') || s.startsWith('"')) {
+                try { return _parseWpList(JSON.parse(s)); } catch {}
+            }
+            return s.split(',').map(x => x.trim().replace(/^["'\[\]]+|["'\[\]]+$/g, '')).filter(Boolean);
+        }
+        return [String(val)];
+    }
+
     // ── List pane ─────────────────────────────────────────────────────────────
     function _injectListPane() {
         const listMsg = document.getElementById('listMsg');
@@ -404,46 +420,6 @@ const AdminClients = (() => {
                                     <div class="md:col-span-2">
                                         <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">WP Alerts <span class="text-xs text-gray-400 font-normal">(comma-separated numbers)</span></label>
                                         <input name="WP_ALERTS" id="clientsWpAlerts" class="form-input" placeholder="91-9876543210, 91-9123456789">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CRM Name</label>
-                                        <input name="CRM_NAME" class="form-input" placeholder="CRM Contact Name">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CRM Mobile</label>
-                                        <input name="CRM_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CSD Name</label>
-                                        <input name="CSD_NAME" class="form-input" placeholder="CSD Support Name">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CSD Mobile</label>
-                                        <input name="CSD_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Accounts Name</label>
-                                        <input name="ACCOUNTS_NAME" class="form-input" placeholder="Accounts Contact">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Accounts Mobile</label>
-                                        <input name="ACCOUNTS_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Area Manager Name</label>
-                                        <input name="AREA_MANAGER_NAME" class="form-input" placeholder="Area Manager">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Area Manager Mobile</label>
-                                        <input name="AREA_MANAGER_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Ops / Hub Mobile</label>
-                                        <input name="OPS_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
-                                    </div>
-                                    <div class="md:col-span-3">
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Area Groups (JSON / CSV)</label>
-                                        <input name="AREA_GROUPS" class="form-input font-mono" placeholder='["UP West Ops", "Delhi Hub"]'>
                                     </div>
                                     <div class="md:col-span-4">
                                         <div class="flex items-center gap-3 mb-2">
@@ -711,6 +687,65 @@ const AdminClients = (() => {
                                 <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-teal-50">
                                     <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="7">
                                         <span>Update Section 7</span>
+                                        <div class="spinner hidden w-3.5 h-3.5"></div>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- SECTION 8: Customer Care & Escalation Desk -->
+                            <div class="border border-cyan-100 rounded-xl p-4 bg-white shadow-sm space-y-4">
+                                <div class="flex items-center justify-between border-b border-cyan-50 pb-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-6 h-6 rounded-full bg-cyan-600 text-white text-xs font-bold flex items-center justify-center">8</span>
+                                        <h3 class="text-sm font-bold text-gray-900 tracking-wide uppercase">Section 8: Customer Care &amp; Escalation Desk</h3>
+                                    </div>
+                                    <span class="text-xs text-cyan-700 font-medium bg-cyan-50 px-2 py-0.5 rounded">Assigned Support</span>
+                                </div>
+                                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CRM Name</label>
+                                        <input name="CRM_NAME" class="form-input" placeholder="CRM Contact Name">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CRM Mobile</label>
+                                        <input name="CRM_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CSD Name</label>
+                                        <input name="CSD_NAME" class="form-input" placeholder="CSD Support Name">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CSD Mobile</label>
+                                        <input name="CSD_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Accounts Name</label>
+                                        <input name="ACCOUNTS_NAME" class="form-input" placeholder="Accounts Contact">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Accounts Mobile</label>
+                                        <input name="ACCOUNTS_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Area Manager Name</label>
+                                        <input name="AREA_MANAGER_NAME" class="form-input" placeholder="Area Manager">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Area Manager Mobile</label>
+                                        <input name="AREA_MANAGER_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Ops / Hub Mobile</label>
+                                        <input name="OPS_MOBILE" class="form-input font-mono" maxlength="12" placeholder="91XXXXXXXXXX">
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Area Groups (JSON / CSV)</label>
+                                        <input name="AREA_GROUPS" class="form-input font-mono" placeholder='["UP West Ops", "Delhi Hub"]'>
+                                    </div>
+                                </div>
+                                <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-cyan-50">
+                                    <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="8">
+                                        <span>Update Section 8</span>
                                         <div class="spinner hidden w-3.5 h-3.5"></div>
                                     </button>
                                 </div>
@@ -1267,11 +1302,11 @@ const AdminClients = (() => {
                         </div>
                         <div class="col-span-2 md:col-span-4">
                             <span class="block text-xs font-semibold text-gray-500">WhatsApp Alerts</span>
-                            <span class="text-xs text-gray-700">${Array.isArray(c.WP_ALERTS) && c.WP_ALERTS.length ? c.WP_ALERTS.join(', ') : '—'}</span>
+                            <span class="text-xs text-gray-700">${(() => { const a = _parseWpList(c.WP_ALERTS); return a.length ? a.join(', ') : '—'; })()}</span>
                         </div>
                         <div class="col-span-2 md:col-span-4">
                             <span class="block text-xs font-semibold text-gray-500">WhatsApp Groups</span>
-                            <span class="text-xs text-gray-700">${Array.isArray(c.WP_GROUP) && c.WP_GROUP.length ? c.WP_GROUP.map(id => { const g = (_wpGroups || []).find(x => x.id === id); return g ? g.name : id; }).join(', ') : '—'}</span>
+                            <span class="text-xs text-gray-700">${(() => { const gids = _parseWpList(c.WP_GROUP); return gids.length ? gids.map(id => { const g = (_wpGroups || []).find(x => x.id === id); return g ? g.name : id; }).join(', ') : '—'; })()}</span>
                         </div>
                         <div><span class="block text-xs font-semibold text-gray-500">CRM</span><span class="text-xs text-gray-800">${c.CRM_NAME || '—'} ${c.CRM_MOBILE ? `(${c.CRM_MOBILE})` : ''}</span></div>
                         <div><span class="block text-xs font-semibold text-gray-500">CSD</span><span class="text-xs text-gray-800">${c.CSD_NAME || '—'} ${c.CSD_MOBILE ? `(${c.CSD_MOBILE})` : ''}</span></div>
@@ -1453,12 +1488,12 @@ const AdminClients = (() => {
             }
             if (k === 'WP_ALERTS') {
                 const el = document.getElementById('clientsWpAlerts');
-                if (el) el.value = Array.isArray(v) ? v.join(', ') : (v || '');
+                if (el) el.value = _parseWpList(v).join(', ');
                 return;
             }
             if (k === 'WP_GROUP') {
                 _resetWpGroupUI();
-                const ids = Array.isArray(v) ? v : [];
+                const ids = _parseWpList(v);
                 if (ids.length) _loadWpGroups(ids);
                 return;
             }
@@ -1618,12 +1653,13 @@ const AdminClients = (() => {
 
     const SECTION_FIELDS = {
         1: ['B2B_NAME', 'BRANCH', 'B2B_TYPE', 'STATUS', 'RATE_LIST', 'B2B2C_TYPE', 'B2B2C_CODE', 'PRODUCT', 'RESP_MIN_WT', '20_DAYS_LIMIT'],
-        2: ['MOBILE_NUMBER', 'EMAIL', 'B2B_ADDRESS', 'B2B_LANDMARK', 'B2B_PINCODE', 'B2B_CITY', 'B2B_STATE', 'CODE_STATE', 'WP_ALERTS', 'WP_GROUP', 'CRM_NAME', 'CRM_MOBILE', 'CSD_NAME', 'CSD_MOBILE', 'ACCOUNTS_NAME', 'ACCOUNTS_MOBILE', 'AREA_MANAGER_NAME', 'AREA_MANAGER_MOBILE', 'OPS_MOBILE', 'AREA_GROUPS'],
+        2: ['MOBILE_NUMBER', 'EMAIL', 'B2B_ADDRESS', 'B2B_LANDMARK', 'B2B_PINCODE', 'B2B_CITY', 'B2B_STATE', 'CODE_STATE', 'WP_ALERTS', 'WP_GROUP'],
         3: ['GST_CODE', 'GSTIN', 'PAN', 'AADHAAR', 'GST_INC'],
         4: ['CREDIT_LIMIT', 'CROSS_LIMIT', 'BILL_CYCLE', 'UNPAID_BILL_LIMIT', 'CREDIT_DAYS', 'LATE_INTEREST_PCT', 'CHEQUE_BOUNCE_CHARGE'],
         5: ['FUEL_CHARGES', 'DEV_CHARGES', 'AWB_CHARGES', 'PACKING_CHARGES', 'CLEARING_CHG', 'WEIGHT_CHANGE', 'EWAY_IF', 'PCT_TOPAY_IF', 'PCT_COD_IF', 'PCT_FOV_IF', 'CN_STD', 'CN_STD_STICKER', 'CN_PRAX', 'CN_PRAX_STICKER', 'CN_VAS', 'CN_VAS_STICKER', 'CN_PRO', 'CN_PRO_STICKER', 'CN_INTL', 'CN_INTL_STICKER', 'COD_MIN_CHARGE', 'COD_SLABS', 'TOPAY_CHARGES', 'FOV_MIN_CHARGE', 'FOV_OWNER_SLABS', 'FOV_CARRIER_SLABS'],
         6: ['SUBSCRIPTION_TYPE', 'MAX_USERS_ALLOWED', 'MAX_LOGINS_PER_USER'],
         7: ['VOL_DIVISORS', 'VOL_DIVISORS_NORTH', 'HEAVY_PIECE_HANDLING', 'SOFTWARE_SLABS', 'ODA_CHARGES', 'EXTRA_SURCHARGES', 'LIABILITY_RULES'],
+        8: ['CRM_NAME', 'CRM_MOBILE', 'CSD_NAME', 'CSD_MOBILE', 'ACCOUNTS_NAME', 'ACCOUNTS_MOBILE', 'AREA_MANAGER_NAME', 'AREA_MANAGER_MOBILE', 'OPS_MOBILE', 'AREA_GROUPS'],
     };
 
     function _collectFormData(form) {
@@ -1650,15 +1686,14 @@ const AdminClients = (() => {
         data.MOBILE_NUMBER = num ? `${cc}${num}` : '';
         delete data.MOBILE_CC;
         delete data.MOBILE_NUM;
-        ['CREDIT_LIMIT', 'AWB_CHARGES', 'PACKING_CHARGES', 'CLEARING_CHG', 'WEIGHT_CHANGE', 'EWAY_IF', 'UNPAID_BILL_LIMIT'].forEach(f => {
+        ['CREDIT_LIMIT', 'AWB_CHARGES', 'PACKING_CHARGES', 'CLEARING_CHG', 'WEIGHT_CHANGE', 'EWAY_IF'].forEach(f => {
             if (data[f] !== '') data[f] = parseFloat(data[f]) || 0;
         });
         ['MAX_USERS_ALLOWED', 'MAX_LOGINS_PER_USER'].forEach(f => {
             if (data[f] !== '') data[f] = parseInt(data[f]) || null;
         });
-        data.WP_ALERTS = data.WP_ALERTS
-            ? data.WP_ALERTS.split(',').map(s => s.trim()).filter(Boolean)
-            : [];
+        if (data.UNPAID_BILL_LIMIT !== '') data.UNPAID_BILL_LIMIT = parseInt(data.UNPAID_BILL_LIMIT, 10) || 0;
+        data.WP_ALERTS = _parseWpList(data.WP_ALERTS);
         data.WP_GROUP = _getSelectedWpGroups();
         return data;
     }
