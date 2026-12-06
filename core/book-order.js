@@ -115,7 +115,7 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
 }
 
 async function submitBookOrder(payload) {
-    return await callApi('/api/bookOrder', payload);
+    return await callApi('/api/bookOrder', payload, 'POST', 60000);
 }
 
 function buildEditPayload(consignmentBoxes, consignmentProducts, summaryTotals, orderDateInput, reference, billCycle) {
@@ -127,7 +127,7 @@ function buildEditPayload(consignmentBoxes, consignmentProducts, summaryTotals, 
 }
 
 async function submitEditOrder(payload, writeToken = '') {
-    return await callApi('/api/editOrder', { ...payload, write_token: writeToken }, 'PUT');
+    return await callApi('/api/editOrder', { ...payload, write_token: writeToken }, 'PUT', 60000);
 }
 
 async function deleteOrder(reference, writeToken = '') {
