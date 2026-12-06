@@ -1207,11 +1207,11 @@ const VaultBilling = (() => {
 
             if (inv.KEY_TYPE === 'INV') {
                 primaryTitle = `INV# ${inv.INV_NUMBER}`;
-                subTitle = `${clientName} (${inv.CODE}) &middot; ${inv.BRANCH || '—'}`;
+                subTitle = `${clientName} (${inv.CODE}) · ${inv.BRANCH || '—'}`;
                 badgeHtml = `<span class="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-emerald-100 text-emerald-800 border border-emerald-300">BILLED</span>`;
             } else if (inv.KEY_TYPE === 'ID') {
                 primaryTitle = `Batch ${inv.INVOICE_ID}`;
-                subTitle = `${clientName} (${inv.CODE}) &middot; ${inv.BRANCH || '—'}`;
+                subTitle = `${clientName} (${inv.CODE}) · ${inv.BRANCH || '—'}`;
                 badgeHtml = `<span class="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-amber-100 text-amber-800 border border-amber-300">UNBILLED</span>`;
             } else {
                 primaryTitle = `${clientName} (${inv.CODE})`;
@@ -1448,6 +1448,12 @@ const VaultBilling = (() => {
                             </button>
                         </div>
                     </div>
+
+                    <!-- Send Button (Invoice + Export Attachments via WhatsApp / Email) -->
+                    <button id="vbSendBtn" type="button" class="btn btn-sm px-2.5 sm:px-3 py-1.5 text-xs bg-blue-600 text-white hover:bg-blue-700 shadow-xs font-semibold flex items-center gap-1 sm:gap-1.5" title="Send Invoice &amp; Exports via WhatsApp / Email">
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                        <span class="hidden sm:inline">Send</span>
+                    </button>
                 </div>
             </div>
 
@@ -1609,8 +1615,151 @@ const VaultBilling = (() => {
             _exportJSON(inv, shipments, b2b, branch);
         });
 
+        document.getElementById('vbSendBtn')?.addEventListener('click', () => _showSendModal(inv, shipments, b2b, branch));
         document.getElementById('vbCloseInvBtn')?.addEventListener('click', () => _showCloseInvModal(inv, shipments));
         document.getElementById('vbUnbillInvBtn')?.addEventListener('click', () => _showUnbillModal(inv, shipments));
+    }
+
+    // ── Send Invoice & Exports Modal (WhatsApp Client/Group + Email) ──────────
+    function _showSendModal(inv, shipments, b2b, branch) {
+        const isBilled = !!(inv.INV_NUMBER && String(inv.INV_NUMBER).trim() !== '');
+        const clientName = b2b?.B2B_NAME || inv.CODE || 'Customer';
+        const docLabel = b2b?.GST_INC === 'N' ? 'Bill of Supply (PDF)' : 'Tax Invoice (PDF)';
+
+        document.getElementById('vbSendModal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'vbSendModal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-content space-y-4 max-w-md">
+                <div class="flex justify-between items-center border-b pb-3">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                            <i class="fa-solid fa-paper-plane text-sm"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-gray-900">Send Documents &amp; Exports</h3>
+                            <p class="text-xs text-gray-500">${_escapeHtml(clientName)} &middot; <span class="font-mono font-bold text-indigo-600">${_escapeHtml(inv.INV_NUMBER || inv.INVOICE_ID)}</span></p>
+                        </div>
+                    </div>
+                    <button onclick="document.getElementById('vbSendModal').remove()" class="text-gray-400 hover:text-gray-700 text-lg font-bold p-1 leading-none" aria-label="Close">✕</button>
+                </div>
+
+                <div class="p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-2 text-xs">
+                    <span class="block font-bold text-gray-700">Select Documents / Exports to Send:</span>
+                    <label class="flex items-center gap-2 ${isBilled ? 'cursor-pointer text-gray-900 font-semibold' : 'cursor-not-allowed text-gray-400'}">
+                        <input id="vbSendInvPdf" type="checkbox" ${isBilled ? 'checked' : 'disabled'} class="rounded border-gray-300 text-blue-600">
+                        <span><i class="fa-solid fa-file-invoice text-indigo-600 w-4 text-center"></i> ${docLabel} ${isBilled ? '' : '<span class="text-[10px]">(Issue invoice first)</span>'}</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer text-gray-800 font-medium">
+                        <input id="vbSendShipPdf" type="checkbox" ${isBilled ? '' : 'checked'} class="rounded border-gray-300 text-rose-600">
+                        <span><i class="fa-solid fa-file-pdf text-rose-600 w-4 text-center"></i> Shipment List (PDF)</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer text-gray-800 font-medium">
+                        <input id="vbSendXls" type="checkbox" class="rounded border-gray-300 text-emerald-600">
+                        <span><i class="fa-solid fa-file-excel text-emerald-600 w-4 text-center"></i> Excel Sheet (.xls)</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer text-gray-800 font-medium">
+                        <input id="vbSendCsv" type="checkbox" class="rounded border-gray-300 text-blue-600">
+                        <span><i class="fa-solid fa-file-csv text-blue-600 w-4 text-center"></i> CSV Format (.csv)</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer text-gray-800 font-medium">
+                        <input id="vbSendJson" type="checkbox" class="rounded border-gray-300 text-amber-600">
+                        <span><i class="fa-solid fa-file-code text-amber-600 w-4 text-center"></i> Raw JSON (.json)</span>
+                    </label>
+                </div>
+
+                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                    <span class="block text-xs font-bold text-gray-700 mb-2">Send To:</span>
+                    <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-gray-800">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input id="vbSendToClient" type="checkbox" checked class="rounded border-gray-300 text-emerald-600">
+                            <span><i class="fa-brands fa-whatsapp text-emerald-600 mr-0.5"></i> Client</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input id="vbSendToGroup" type="checkbox" class="rounded border-gray-300 text-indigo-600">
+                            <span><i class="fa-solid fa-users text-indigo-600 mr-0.5"></i> Group</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input id="vbSendToMail" type="checkbox" checked class="rounded border-gray-300 text-blue-600">
+                            <span><i class="fa-solid fa-envelope text-blue-600 mr-0.5"></i> Mail</span>
+                        </label>
+                    </div>
+                </div>
+
+                <p id="vbSendErr" class="text-xs text-red-600 font-bold hidden"></p>
+
+                <div class="flex justify-end gap-3 pt-3 border-t">
+                    <button id="vbSendCancel" type="button" class="btn-ghost btn-sm">Cancel</button>
+                    <button id="vbSendConfirm" type="button" class="btn btn-sm bg-blue-600 text-white hover:bg-blue-700 shadow-xs font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-paper-plane text-xs"></i>
+                        <span>Send Now</span>
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        document.getElementById('vbSendCancel').onclick = () => modal.remove();
+        document.getElementById('vbSendConfirm').onclick = async () => {
+            const errEl = document.getElementById('vbSendErr');
+            const incInv = !!document.getElementById('vbSendInvPdf')?.checked;
+            const incShip = !!document.getElementById('vbSendShipPdf')?.checked;
+            const incXls = !!document.getElementById('vbSendXls')?.checked;
+            const incCsv = !!document.getElementById('vbSendCsv')?.checked;
+            const incJson = !!document.getElementById('vbSendJson')?.checked;
+            const sendClient = !!document.getElementById('vbSendToClient')?.checked;
+            const sendGroup = !!document.getElementById('vbSendToGroup')?.checked;
+            const sendMail = !!document.getElementById('vbSendToMail')?.checked;
+
+            if (!incInv && !incShip && !incXls && !incCsv && !incJson) {
+                errEl.textContent = 'Select at least one document or export format.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (!sendClient && !sendGroup && !sendMail) {
+                errEl.textContent = 'Select at least one recipient (Client, Group, or Mail).';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const btn = document.getElementById('vbSendConfirm');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Sending...</span>';
+            errEl.classList.add('hidden');
+
+            try {
+                const res = await callApi('/api/ledger/billing/send', {
+                    invoice_id: inv.INVOICE_ID,
+                    inv_number: inv.INV_NUMBER || null,
+                    include_invoice_pdf: incInv,
+                    include_shipment_pdf: incShip,
+                    include_xls: incXls,
+                    include_csv: incCsv,
+                    include_json: incJson,
+                    send_client: sendClient,
+                    send_group: sendGroup,
+                    send_mail: sendMail,
+                });
+                if (res.status === 'success') {
+                    modal.remove();
+                    const channels = [res.wa_sent ? 'WhatsApp' : null, res.email_sent ? 'Email' : null].filter(Boolean).join(' & ');
+                    const msg = channels
+                        ? `Sent ${(res.files || []).join(', ')} via ${channels}`
+                        : `No valid WhatsApp/Email target found on ${inv.CODE}`;
+                    if (typeof showNotification === 'function') showNotification(msg, channels ? 'success' : 'warning');
+                } else {
+                    errEl.textContent = res.detail || 'Failed to send documents.';
+                    errEl.classList.remove('hidden');
+                }
+            } catch (e) {
+                errEl.textContent = e.message || 'Send error.';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane text-xs"></i> <span>Send Now</span>';
+            }
+        };
     }
 
     // ── Issue Invoice Modal (Double-Entry Ledger Bridge) ──────────────────────
