@@ -141,6 +141,22 @@ const VaultCustomers = (() => {
                         </div>
                     </div>
 
+                    <!-- Send Filtered Statement PDF -->
+                    <div id="cust-filter-send-box" class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                        <span class="block text-xs font-bold text-gray-700 mb-2">Send Filtered Statement PDF (on Apply):</span>
+                        <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-gray-800">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input id="cust-filter-send-wa" type="checkbox" class="rounded border-gray-300 text-emerald-600">
+                                <span><i class="fa-brands fa-whatsapp text-emerald-600 mr-1"></i>WhatsApp</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input id="cust-filter-send-email" type="checkbox" class="rounded border-gray-300 text-blue-600">
+                                <span><i class="fa-solid fa-envelope text-blue-600 mr-1"></i>Email</span>
+                            </label>
+                        </div>
+                        <p id="cust-filter-send-hint" class="text-[11px] text-gray-500 mt-1">Select a customer first to send statement PDF.</p>
+                    </div>
+
                     <div class="flex justify-end gap-3 pt-3 border-t">
                         <button id="cust-reset-filters" type="button" class="btn-ghost btn-sm">Reset</button>
                         <button id="cust-apply-filters" type="button" class="btn btn-sm bg-blue-600 text-white hover:bg-blue-700 shadow-xs font-semibold">Apply Filters</button>
@@ -183,18 +199,49 @@ const VaultCustomers = (() => {
                 };
             });
 
-            document.getElementById("cust-apply-filters").onclick = () => {
+            document.getElementById("cust-apply-filters").onclick = async () => {
                 _filterStart = document.getElementById("cust-filter-start-date")?.value || "";
                 _filterEnd = document.getElementById("cust-filter-end-date")?.value || "";
                 _filterBranch = document.getElementById("cust-filter-branch")?.value || "";
                 _filterStatus = document.getElementById("cust-filter-status")?.value || "ALL";
+                const sendWa = !!document.getElementById("cust-filter-send-wa")?.checked;
+                const sendEmail = !!document.getElementById("cust-filter-send-email")?.checked;
 
                 closeFilterModal();
                 _updateFilterButtonState();
                 _renderList();
 
                 if (_activeCustomer) {
-                    _renderCustomerDetail(_activeCustomer, _filterStart, _filterEnd);
+                    await _renderCustomerDetail(_activeCustomer, _filterStart, _filterEnd);
+                    if (sendWa || sendEmail) {
+                        try {
+                            const token = _getAuthToken();
+                            const headers = { 'Content-Type': 'application/json', ...(token ? { 'Authorization': `Bearer ${token}` } : {}) };
+                            const r = await fetch(`/api/ledger/clients/${encodeURIComponent(_activeCustomer.code)}/statement/send`, {
+                                method: 'POST',
+                                headers,
+                                body: JSON.stringify({
+                                    start_date: _filterStart || null,
+                                    end_date: _filterEnd || null,
+                                    branch_code: _filterBranch || null,
+                                    send_wa: sendWa,
+                                    send_email: sendEmail,
+                                }),
+                            });
+                            const res = await r.json().catch(() => ({}));
+                            if (r.ok && res.status === 'success') {
+                                const sentVia = [res.wa_sent ? 'WhatsApp' : null, res.email_sent ? 'Email' : null].filter(Boolean).join(' & ');
+                                const msg = sentVia
+                                    ? `Statement PDF sent to ${_activeCustomer.code} via ${sentVia}`
+                                    : `No valid WhatsApp/Email found on ${_activeCustomer.code}`;
+                                if (typeof showNotification === 'function') showNotification(msg, sentVia ? 'success' : 'warning');
+                            } else {
+                                if (typeof showNotification === 'function') showNotification(res.detail || 'Failed to send statement PDF', 'error');
+                            }
+                        } catch (err) {
+                            if (typeof showNotification === 'function') showNotification(err.message || 'Statement send error', 'error');
+                        }
+                    }
                 }
             };
 
@@ -259,6 +306,16 @@ const VaultCustomers = (() => {
         if (eEl) eEl.value = _filterEnd;
         if (bEl) bEl.value = _filterBranch;
         if (stEl) stEl.value = _filterStatus || "ALL";
+        const waChk = document.getElementById("cust-filter-send-wa");
+        const emChk = document.getElementById("cust-filter-send-email");
+        const hint = document.getElementById("cust-filter-send-hint");
+        if (waChk) { waChk.checked = false; waChk.disabled = !_activeCustomer; }
+        if (emChk) { emChk.checked = false; emChk.disabled = !_activeCustomer; }
+        if (hint) {
+            hint.textContent = _activeCustomer
+                ? `Target: ${_activeCustomer.name} (${_activeCustomer.code})`
+                : "Select a customer first to send statement PDF.";
+        }
         modal.classList.remove("hidden");
     }
 

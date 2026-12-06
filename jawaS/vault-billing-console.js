@@ -93,26 +93,43 @@ const VaultBillingConsole = (() => {
 
         // Top Merge Bar
         const selectedBatches = _batches.filter(b => _selectedBatchKeys.has(b.batch_key));
+        const namedSelected = selectedBatches.filter(b => !b.is_legacy_ungrouped && b.invoice_id);
         const uniqueClients = new Set(selectedBatches.map(b => b.client_code));
         const uniqueBranches = new Set(selectedBatches.map(b => b.branch_code));
         const canMerge = selectedBatches.length >= 2 && uniqueClients.size === 1 && uniqueBranches.size === 1;
+        const canBulkBill = namedSelected.length >= 1;
+        const canBulkSend = namedSelected.length >= 1;
         const mergeMismatch = selectedBatches.length >= 2 && (uniqueClients.size > 1 || uniqueBranches.size > 1);
 
         let topBar = `
-            <li class="sticky top-0 z-10 bg-indigo-50 border-b border-indigo-200 px-3 py-2 flex items-center justify-between gap-2">
-                <div class="text-xs font-semibold text-indigo-800" style="min-width:0;">
-                    ${selectedBatches.length > 0
-                        ? (mergeMismatch
-                            ? `<span class="text-red-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Select batches of same client &amp; branch</span>`
-                            : `<span>${selectedBatches.length} batch(es) selected</span>`)
-                        : `<span>Select 2+ batches to Merge</span>`
-                    }
+            <li class="sticky top-0 z-10 bg-indigo-50 border-b border-indigo-200 px-3 py-2 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-semibold text-indigo-800" style="min-width:0;">
+                        ${selectedBatches.length > 0
+                            ? (mergeMismatch
+                                ? `<span class="text-red-600"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Different client/branch for Merge</span>`
+                                : `<span>${selectedBatches.length} batch(es) selected</span>`)
+                            : `<span>Select batches to Merge / Bill / Send</span>`
+                        }
+                    </div>
                 </div>
-                <button id="vbcMergeBtn" type="button" ${canMerge ? '' : 'disabled'}
-                    class="btn btn-sm px-3 py-1 text-xs font-bold rounded flex items-center gap-1 flex-shrink-0 ${canMerge ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}">
-                    <i class="fa-solid fa-code-merge"></i>
-                    <span>Merge (${selectedBatches.length})</span>
-                </button>
+                <div class="grid grid-cols-3 gap-1.5 w-full">
+                    <button id="vbcMergeBtn" type="button" ${canMerge ? '' : 'disabled'}
+                        class="btn btn-sm w-full justify-center px-1.5 py-1.5 text-xs font-bold rounded flex items-center gap-1 whitespace-nowrap ${canMerge ? 'bg-indigo-600 text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}">
+                        <i class="fa-solid fa-code-merge"></i>
+                        <span>Merge (${selectedBatches.length})</span>
+                    </button>
+                    <button id="vbcBulkBillBtn" type="button" ${canBulkBill ? '' : 'disabled'}
+                        class="btn btn-sm w-full justify-center px-1.5 py-1.5 text-xs font-bold rounded flex items-center gap-1 whitespace-nowrap ${canBulkBill ? 'bg-emerald-600 text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Bill (${namedSelected.length})</span>
+                    </button>
+                    <button id="vbcBulkSendBtn" type="button" ${canBulkSend ? '' : 'disabled'}
+                        class="btn btn-sm w-full justify-center px-1.5 py-1.5 text-xs font-bold rounded flex items-center gap-1 whitespace-nowrap ${canBulkSend ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span>Send (${namedSelected.length})</span>
+                    </button>
+                </div>
             </li>
         `;
 
@@ -150,6 +167,12 @@ const VaultBillingConsole = (() => {
 
         document.getElementById('vbcMergeBtn')?.addEventListener('click', () => {
             if (canMerge) _openMergeModal(selectedBatches);
+        });
+        document.getElementById('vbcBulkBillBtn')?.addEventListener('click', () => {
+            if (canBulkBill) _openBulkIssueModal(namedSelected);
+        });
+        document.getElementById('vbcBulkSendBtn')?.addEventListener('click', () => {
+            if (canBulkSend) _openBulkSendModal(namedSelected);
         });
 
         ul.querySelectorAll('.vbc-batch-chk').forEach(chk => {
@@ -253,6 +276,11 @@ const VaultBillingConsole = (() => {
                                 <button id="vbcQuickIssueBtn" type="button" class="btn btn-sm bg-emerald-600 text-white font-bold text-xs px-3 py-2 flex items-center gap-1">
                                     <i class="fa-solid fa-bolt"></i> Issue Bill
                                 </button>
+                                ${batch.client_code === 'CASH' ? `
+                                    <button id="vbcCashSettleBtn" type="button" class="btn btn-sm bg-yellow-500 text-white font-bold text-xs px-3 py-2 flex items-center gap-1">
+                                        <i class="fa-solid fa-coins"></i> Cash Settle
+                                    </button>
+                                ` : ''}
                             ` : ''}
                         </div>
                     </div>
@@ -332,6 +360,21 @@ const VaultBillingConsole = (() => {
 
         document.getElementById('vbcQuickIssueBtn')?.addEventListener('click', () => {
             _openQuickIssueModal(batch);
+        });
+
+        document.getElementById('vbcCashSettleBtn')?.addEventListener('click', async () => {
+            if (!confirm(`Bill & settle ${batch.batch_key} (${_fmtMoney(batch.total_amount)}) into #3003 Cash In Hand?`)) return;
+            try {
+                const res = await callApi('/api/ledger/billing/cash-bill-settle', {
+                    invoice_id: batch.invoice_id,
+                    inv_date: Date.now(),
+                });
+                _toast(`Issued ${res.inv_number} & Cash Receipt ${res.rec_no}`, 'success');
+                await load();
+                if (typeof getAppData === 'function') getAppData().catch(() => {});
+            } catch (e) {
+                _toast(e.message || 'Cash bill & settle failed', 'error');
+            }
         });
     }
 
@@ -525,6 +568,12 @@ const VaultBillingConsole = (() => {
                             <span><i class="fa-solid fa-envelope text-blue-600 mr-1"></i>Mail</span>
                         </label>
                     </div>
+                    ${batch.is_topay ? `
+                        <label class="flex items-center gap-1 pt-2 mt-2 border-t border-slate-200 text-xs font-semibold text-indigo-800 cursor-pointer">
+                            <input id="vbcAutoSettleTopay" type="checkbox" class="rounded border-gray-300 text-indigo-600">
+                            <span>Auto-settle TOPAY via #7016 Clearing</span>
+                        </label>
+                    ` : ''}
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t">
                     <button type="button" onclick="document.getElementById('vbcModal').remove()" class="btn-ghost btn-sm">Cancel</button>
@@ -542,13 +591,15 @@ const VaultBillingConsole = (() => {
             const sendClient = !!document.getElementById('vbcSendClient')?.checked;
             const sendGroup  = !!document.getElementById('vbcSendGroup')?.checked;
             const sendMail   = !!document.getElementById('vbcSendMail')?.checked;
+            const autoTopay  = !!document.getElementById('vbcAutoSettleTopay')?.checked;
             try {
                 const res = await callApi('/api/issueInvoice', {
-                    invoice_id:  batch.invoice_id,
-                    inv_date:    new Date(dt + 'T00:00:00Z').getTime(),
-                    send_client: sendClient,
-                    send_group:  sendGroup,
-                    send_mail:   sendMail,
+                    invoice_id:        batch.invoice_id,
+                    inv_date:          new Date(dt + 'T00:00:00Z').getTime(),
+                    send_client:       sendClient,
+                    send_group:        sendGroup,
+                    send_mail:         sendMail,
+                    auto_settle_topay: autoTopay,
                 });
                 modal.remove();
                 _toast(`Issued ${res.inv_number} (${res.updated} shipments)`, 'success');
@@ -556,6 +607,137 @@ const VaultBillingConsole = (() => {
                 if (typeof getAppData === 'function') getAppData().catch(() => {});
             } catch (e) {
                 _toast(e.message || 'Issue failed', 'error');
+                btn.disabled = false;
+            }
+        };
+    }
+
+    function _openBulkIssueModal(batches) {
+        const today = new Date().toISOString().slice(0, 10);
+        const totalAmt = batches.reduce((s, b) => s + (+b.total_amount || 0), 0);
+        const hasTopay = batches.some(b => b.is_topay);
+
+        document.getElementById('vbcModal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'vbcModal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-content max-w-md space-y-4">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="text-sm font-bold text-gray-900">Issue ${batches.length} Selected Batch(es)</h3>
+                    <button type="button" onclick="document.getElementById('vbcModal').remove()" class="text-gray-400 font-bold">✕</button>
+                </div>
+                <p class="text-xs text-gray-600">Selected: <b>${batches.length} batches</b> &middot; Combined Total: <b>${_fmtMoney(totalAmt)}</b></p>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Invoice Date *</label>
+                    <input id="vbcBulkIssueDate" type="date" value="${today}" class="form-input text-xs w-full">
+                </div>
+                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+                    <span class="block text-xs font-bold text-gray-700">Send Bills To:</span>
+                    <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-gray-800">
+                        <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbcBulkClient" type="checkbox" checked> Client WA</label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbcBulkGroup" type="checkbox"> Group WA</label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbcBulkMail" type="checkbox" checked> Mail</label>
+                    </div>
+                    ${hasTopay ? `
+                        <label class="flex items-center gap-1 pt-2 border-t border-slate-200 text-xs font-semibold text-indigo-800 cursor-pointer">
+                            <input id="vbcBulkAutoTopay" type="checkbox"> Auto-settle TOPAY batches via #7016
+                        </label>
+                    ` : ''}
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t">
+                    <button type="button" onclick="document.getElementById('vbcModal').remove()" class="btn-ghost btn-sm">Cancel</button>
+                    <button id="vbcBulkIssueConfirm" type="button" class="btn btn-sm bg-emerald-600 text-white font-bold">Confirm &amp; Issue</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        document.getElementById('vbcBulkIssueConfirm').onclick = async () => {
+            const dt = document.getElementById('vbcBulkIssueDate').value;
+            if (!dt) return _toast('Invoice Date is required', 'error');
+            const btn = document.getElementById('vbcBulkIssueConfirm');
+            btn.disabled = true;
+            try {
+                const res = await callApi('/api/billing-console/bulk-issue', {
+                    invoice_ids: batches.map(b => b.invoice_id),
+                    inv_date: new Date(dt + 'T00:00:00Z').getTime(),
+                    send_client: !!document.getElementById('vbcBulkClient')?.checked,
+                    send_group: !!document.getElementById('vbcBulkGroup')?.checked,
+                    send_mail: !!document.getElementById('vbcBulkMail')?.checked,
+                    auto_settle_topay: !!document.getElementById('vbcBulkAutoTopay')?.checked,
+                });
+                modal.remove();
+                const ok = (res.issued || []).length;
+                const fail = (res.failed || []).length;
+                _toast(`Bulk Issued: ${ok} succeeded${fail ? `, ${fail} failed` : ''}`, fail ? 'warning' : 'success');
+                _selectedBatchKeys.clear();
+                await load();
+                if (typeof getAppData === 'function') getAppData().catch(() => {});
+            } catch (e) {
+                _toast(e.message || 'Bulk issue failed', 'error');
+                btn.disabled = false;
+            }
+        };
+    }
+
+    function _openBulkSendModal(batches) {
+        document.getElementById('vbcModal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'vbcModal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-content max-w-md space-y-4">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="text-sm font-bold text-gray-900">Send ${batches.length} Selected Batch(es)</h3>
+                    <button type="button" onclick="document.getElementById('vbcModal').remove()" class="text-gray-400 font-bold">✕</button>
+                </div>
+                <div class="p-3 bg-gray-50 rounded border border-gray-200 space-y-2 text-xs font-medium text-gray-800">
+                    <span class="block font-bold text-gray-700">Attachments to Send:</span>
+                    <label class="flex items-center gap-2 cursor-pointer"><input id="vbcBSendPdf" type="checkbox" checked> Shipment List (PDF)</label>
+                    <label class="flex items-center gap-2 cursor-pointer"><input id="vbcBSendXls" type="checkbox"> Excel Sheet (.xls)</label>
+                    <label class="flex items-center gap-2 cursor-pointer"><input id="vbcBSendCsv" type="checkbox"> CSV Format (.csv)</label>
+                    <label class="flex items-center gap-2 cursor-pointer"><input id="vbcBSendJson" type="checkbox"> Raw JSON (.json)</label>
+                </div>
+                <div class="p-3 bg-slate-50 rounded border border-slate-200 flex flex-wrap gap-4 text-xs font-semibold text-gray-800">
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbcBSendClient" type="checkbox" checked> Client WA</label>
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbcBSendGroup" type="checkbox"> Group WA</label>
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbcBSendMail" type="checkbox" checked> Mail</label>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t">
+                    <button type="button" onclick="document.getElementById('vbcModal').remove()" class="btn-ghost btn-sm">Cancel</button>
+                    <button id="vbcBulkSendConfirm" type="button" class="btn btn-sm bg-blue-600 text-white font-bold">Send Now</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        document.getElementById('vbcBulkSendConfirm').onclick = async () => {
+            const incPdf = !!document.getElementById('vbcBSendPdf')?.checked;
+            const incXls = !!document.getElementById('vbcBSendXls')?.checked;
+            const incCsv = !!document.getElementById('vbcBSendCsv')?.checked;
+            const incJson = !!document.getElementById('vbcBSendJson')?.checked;
+            if (!incPdf && !incXls && !incCsv && !incJson) return _toast('Select at least one format', 'warning');
+            const btn = document.getElementById('vbcBulkSendConfirm');
+            btn.disabled = true;
+            try {
+                const res = await callApi('/api/billing-console/bulk-send', {
+                    invoice_ids: batches.map(b => b.invoice_id),
+                    include_invoice_pdf: false,
+                    include_shipment_pdf: incPdf,
+                    include_xls: incXls,
+                    include_csv: incCsv,
+                    include_json: incJson,
+                    send_client: !!document.getElementById('vbcBSendClient')?.checked,
+                    send_group: !!document.getElementById('vbcBSendGroup')?.checked,
+                    send_mail: !!document.getElementById('vbcBSendMail')?.checked,
+                });
+                modal.remove();
+                const ok = (res.sent || []).length;
+                const fail = (res.failed || []).length;
+                _toast(`Bulk Sent: ${ok} batch(es)${fail ? `, ${fail} failed` : ''}`, fail ? 'warning' : 'success');
+                _selectedBatchKeys.clear();
+                _renderList();
+            } catch (e) {
+                _toast(e.message || 'Bulk send failed', 'error');
                 btn.disabled = false;
             }
         };

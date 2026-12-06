@@ -14,6 +14,34 @@ const VaultBilling = (() => {
     let _consolidated = [];
     let _currentKey   = null;
     let _isUnbilled   = false;
+    let _invoiceStatuses = {};
+
+    async function _fetchInvoiceStatuses() {
+        try {
+            const res = await callApi('/api/ledger/billing/invoice-statuses', null, 'GET');
+            if (res && res.statuses) {
+                _invoiceStatuses = res.statuses;
+                _applyFilters();
+            }
+        } catch (_) {}
+    }
+
+    function _statusBadgeHtml(invNumber) {
+        if (!invNumber) return '';
+        const info = _invoiceStatuses[invNumber];
+        if (!info) return '';
+        const st = info.status;
+        if (st === 'TOPAY_SETTLED') {
+            return `<span class="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-indigo-100 text-indigo-800 border border-indigo-300">TOPAY SETTLED</span>`;
+        }
+        if (st === 'PAID') {
+            return `<span class="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-green-100 text-green-800 border border-green-300">PAID</span>`;
+        }
+        if (st === 'PARTIAL') {
+            return `<span class="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-yellow-100 text-yellow-800 border border-yellow-300">PARTIAL</span>`;
+        }
+        return `<span class="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-red-100 text-red-700 border border-red-200">UNPAID</span>`;
+    }
 
     // Filters
     let _filterStart   = "";
@@ -1208,7 +1236,8 @@ const VaultBilling = (() => {
             if (inv.KEY_TYPE === 'INV') {
                 primaryTitle = `INV# ${inv.INV_NUMBER}`;
                 subTitle = `${clientName} (${inv.CODE}) · ${inv.BRANCH || '—'}`;
-                badgeHtml = `<span class="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-emerald-100 text-emerald-800 border border-emerald-300">BILLED</span>`;
+                const stBadge = _statusBadgeHtml(inv.INV_NUMBER);
+                badgeHtml = `<div class="flex items-center gap-1 flex-shrink-0">${stBadge || `<span class="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-emerald-100 text-emerald-800 border border-emerald-300">BILLED</span>`}</div>`;
             } else if (inv.KEY_TYPE === 'ID') {
                 primaryTitle = `Batch ${inv.INVOICE_ID}`;
                 subTitle = `${clientName} (${inv.CODE}) · ${inv.BRANCH || '—'}`;
@@ -1397,63 +1426,86 @@ const VaultBilling = (() => {
                     <h3 class="text-sm font-bold text-gray-900">Shipments in Batch (${shipments.length})</h3>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                    ${!isBilled ? `
-                        <button id="vbCloseInvBtn" class="btn btn-sm px-2.5 sm:px-3 py-1.5 text-xs bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs font-bold flex items-center gap-1 sm:gap-1.5" title="Issue Invoice to Ledger">
-                            <i class="fa-solid fa-bolt text-xs"></i>
-                            <span class="hidden sm:inline">Issue Invoice to Ledger</span>
-                            <span class="sm:hidden">Issue</span>
-                        </button>
-                    ` : (
-                        _canUnbill() ? `
-                            <button id="vbUnbillInvBtn" class="btn btn-sm px-2.5 sm:px-3 py-1.5 text-xs bg-rose-50 text-rose-700 border border-rose-300 hover:bg-rose-100 shadow-2xs font-semibold flex items-center gap-1 sm:gap-1.5" title="Unbill and reverse invoice (2FA & Accountant+ required)">
-                                <i class="fa-solid fa-rotate-left text-xs"></i>
-                                <span class="hidden sm:inline">Unbill / Reverse Invoice</span>
-                                <span class="sm:hidden">Unbill</span>
+                <div class="flex flex-col items-end gap-2">
+                    <div class="flex flex-wrap items-center justify-end gap-1.5">
+                        ${!isBilled ? `
+                            <button id="vbCloseInvBtn" class="btn btn-sm px-2.5 sm:px-3 py-1.5 text-xs bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs font-bold flex items-center gap-1 sm:gap-1.5" title="Issue Invoice to Ledger">
+                                <i class="fa-solid fa-bolt text-xs"></i>
+                                <span class="hidden sm:inline">Issue Invoice to Ledger</span>
+                                <span class="sm:hidden">Issue</span>
                             </button>
-                        ` : ''
-                    )}
-
-                    <button id="vbPrintBtn" class="btn btn-sm px-2.5 sm:px-3 py-1.5 text-xs bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs font-semibold flex items-center gap-1 sm:gap-1.5" title="Print Tax Invoice">
-                        <i class="fa-solid fa-print text-xs"></i>
-                        <span class="hidden sm:inline">Print Tax Invoice</span>
-                        <span class="sm:hidden">Print</span>
-                    </button>
-
-                    <!-- Export Dropdown Menu (PDF, Excel XLS, CSV, JSON) -->
-                    <div class="relative inline-block text-left" id="vbExportDropdownWrap">
-                        <button id="vbExportBtn" type="button" class="btn btn-sm px-2.5 sm:px-3 py-1.5 text-xs bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs font-semibold flex items-center gap-1 sm:gap-1.5" title="Export batch shipments in PDF, Excel, CSV, or JSON">
-                            <i class="fa-solid fa-file-arrow-down text-xs"></i>
-                            <span class="hidden sm:inline">Export Data</span>
-                            <span class="sm:hidden">Export</span>
-                            <i class="fa-solid fa-chevron-down text-[9px] opacity-80 ml-0.5"></i>
-                        </button>
-                        <div id="vbExportMenu" class="hidden absolute right-0 mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-gray-200 py-1.5 z-50 text-xs font-sans animate-in fade-in zoom-in duration-100">
-                            <div class="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-gray-100">Export Format</div>
-                            <button type="button" id="vbExportPdfBtn" class="w-full text-left px-3 py-2 text-gray-700 hover:bg-rose-50 hover:text-rose-800 flex items-center gap-2 font-medium transition-colors">
-                                <i class="fa-solid fa-file-pdf text-rose-600 w-4 text-center"></i>
-                                <span>Shipment List (PDF)</span>
-                            </button>
-                            <button type="button" id="vbExportXlsBtn" class="w-full text-left px-3 py-2 text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2 font-medium transition-colors border-t border-gray-50">
-                                <i class="fa-solid fa-file-excel text-emerald-600 w-4 text-center"></i>
-                                <span>Excel Sheet (.xls)</span>
-                            </button>
-                            <button type="button" id="vbExportCsvBtn" class="w-full text-left px-3 py-2 text-gray-700 hover:bg-blue-50 hover:text-blue-800 flex items-center gap-2 font-medium transition-colors">
-                                <i class="fa-solid fa-file-csv text-blue-600 w-4 text-center"></i>
-                                <span>CSV Format (.csv)</span>
-                            </button>
-                            <button type="button" id="vbExportJsonBtn" class="w-full text-left px-3 py-2 text-gray-700 hover:bg-amber-50 hover:text-amber-800 flex items-center gap-2 font-medium transition-colors">
-                                <i class="fa-solid fa-file-code text-amber-600 w-4 text-center"></i>
-                                <span>Raw JSON (.json)</span>
-                            </button>
-                        </div>
+                            ${String(inv.CODE || '').toUpperCase() === 'CASH' ? `
+                                <button id="vbCashSettleBtn" type="button" class="btn btn-sm px-2.5 py-1.5 text-xs bg-yellow-500 text-white shadow-xs font-bold flex items-center gap-1" title="1-Click Bill &amp; Settle in Cash (#3003)">
+                                    <i class="fa-solid fa-coins text-xs"></i>
+                                    <span>Cash Bill &amp; Settle</span>
+                                </button>
+                            ` : ''}
+                        ` : `
+                            ${_canUnbill() ? `
+                                <button id="vbUnbillInvBtn" class="btn btn-sm px-2.5 sm:px-3 py-1.5 text-xs bg-rose-50 text-rose-700 border border-rose-300 hover:bg-rose-100 shadow-2xs font-semibold flex items-center gap-1 sm:gap-1.5" title="Unbill and reverse invoice (2FA & Accountant+ required)">
+                                    <i class="fa-solid fa-rotate-left text-xs"></i>
+                                    <span class="hidden sm:inline">Unbill / Reverse Invoice</span>
+                                    <span class="sm:hidden">Unbill</span>
+                                </button>
+                            ` : ''}
+                            ${((String(inv.INVOICE_ID || '').toUpperCase().includes('TOPAY') || shipments.some(s => String(s.TOPAY || '').toUpperCase() === 'YES')) && (!_invoiceStatuses[inv.INV_NUMBER] || !_invoiceStatuses[inv.INV_NUMBER].topay_settled)) ? `
+                                <button id="vbSettleTopayBtn" type="button" class="btn btn-sm px-2.5 py-1.5 text-xs bg-indigo-50 text-indigo-700 border border-indigo-300 font-semibold flex items-center gap-1" title="Settle TOPAY via #7016 Clearing">
+                                    <i class="fa-solid fa-check-double text-xs"></i>
+                                    <span>Settle TOPAY (#7016)</span>
+                                </button>
+                            ` : ''}
+                            ${(String(inv.INVOICE_ID || '').toUpperCase().includes('TOPAY') || shipments.some(s => String(s.TOPAY || '').toUpperCase() === 'YES')) ? `
+                                <button id="vbRecoverTopayBtn" type="button" class="btn btn-sm px-2.5 py-1.5 text-xs bg-yellow-50 text-yellow-800 border border-yellow-300 font-semibold flex items-center gap-1" title="Re-bill Unpaid TOPAY AWBs to Client">
+                                    <i class="fa-solid fa-file-circle-exclamation text-xs"></i>
+                                    <span>Recover Unpaid</span>
+                                </button>
+                            ` : ''}
+                        `}
                     </div>
 
-                    <!-- Send Button (Invoice + Export Attachments via WhatsApp / Email) -->
-                    <button id="vbSendBtn" type="button" class="btn btn-sm px-2.5 sm:px-3 py-1.5 text-xs bg-blue-600 text-white hover:bg-blue-700 shadow-xs font-semibold flex items-center gap-1 sm:gap-1.5" title="Send Invoice &amp; Exports via WhatsApp / Email">
-                        <i class="fa-solid fa-paper-plane text-xs"></i>
-                        <span class="hidden sm:inline">Send</span>
-                    </button>
+                    <!-- 2nd Row: Icon-only Actions (Reminder, Print, Export, Send) -->
+                    <div class="flex items-center justify-end gap-1.5">
+                        ${(isBilled && (!_invoiceStatuses[inv.INV_NUMBER] || (_invoiceStatuses[inv.INV_NUMBER].status !== 'PAID' && _invoiceStatuses[inv.INV_NUMBER].status !== 'TOPAY_SETTLED'))) ? `
+                            <button id="vbReminderBtn" type="button" class="btn btn-sm p-2 text-xs bg-red-50 text-red-700 border border-red-200 flex items-center justify-center" title="Send Payment Reminder">
+                                <i class="fa-solid fa-bell text-xs"></i>
+                            </button>
+                        ` : ''}
+
+                        <button id="vbPrintBtn" class="btn btn-sm p-2 text-xs bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs flex items-center justify-center" title="Print Tax Invoice">
+                            <i class="fa-solid fa-print text-xs"></i>
+                        </button>
+
+                        <!-- Export Dropdown Menu (PDF, Excel XLS, CSV, JSON) -->
+                        <div class="relative inline-block text-left" id="vbExportDropdownWrap">
+                            <button id="vbExportBtn" type="button" class="btn btn-sm p-2 text-xs bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs flex items-center justify-center" title="Export batch shipments in PDF, Excel, CSV, or JSON">
+                                <i class="fa-solid fa-file-arrow-down text-xs"></i>
+                            </button>
+                            <div id="vbExportMenu" class="hidden absolute right-0 mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-gray-200 py-1.5 z-50 text-xs font-sans animate-in fade-in zoom-in duration-100">
+                                <div class="px-3 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider border-b border-gray-100">Export Format</div>
+                                <button type="button" id="vbExportPdfBtn" class="w-full text-left px-3 py-2 text-gray-700 hover:bg-rose-50 hover:text-rose-800 flex items-center gap-2 font-medium transition-colors">
+                                    <i class="fa-solid fa-file-pdf text-rose-600 w-4 text-center"></i>
+                                    <span>Shipment List (PDF)</span>
+                                </button>
+                                <button type="button" id="vbExportXlsBtn" class="w-full text-left px-3 py-2 text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-2 font-medium transition-colors border-t border-gray-50">
+                                    <i class="fa-solid fa-file-excel text-emerald-600 w-4 text-center"></i>
+                                    <span>Excel Sheet (.xls)</span>
+                                </button>
+                                <button type="button" id="vbExportCsvBtn" class="w-full text-left px-3 py-2 text-gray-700 hover:bg-blue-50 hover:text-blue-800 flex items-center gap-2 font-medium transition-colors">
+                                    <i class="fa-solid fa-file-csv text-blue-600 w-4 text-center"></i>
+                                    <span>CSV Format (.csv)</span>
+                                </button>
+                                <button type="button" id="vbExportJsonBtn" class="w-full text-left px-3 py-2 text-gray-700 hover:bg-amber-50 hover:text-amber-800 flex items-center gap-2 font-medium transition-colors">
+                                    <i class="fa-solid fa-file-code text-amber-600 w-4 text-center"></i>
+                                    <span>Raw JSON (.json)</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Send Button (Invoice + Export Attachments via WhatsApp / Email) -->
+                        <button id="vbSendBtn" type="button" class="btn btn-sm p-2 text-xs bg-blue-600 text-white hover:bg-blue-700 shadow-xs flex items-center justify-center" title="Send Invoice &amp; Exports via WhatsApp / Email">
+                            <i class="fa-solid fa-paper-plane text-xs"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -1618,6 +1670,149 @@ const VaultBilling = (() => {
         document.getElementById('vbSendBtn')?.addEventListener('click', () => _showSendModal(inv, shipments, b2b, branch));
         document.getElementById('vbCloseInvBtn')?.addEventListener('click', () => _showCloseInvModal(inv, shipments));
         document.getElementById('vbUnbillInvBtn')?.addEventListener('click', () => _showUnbillModal(inv, shipments));
+        document.getElementById('vbCashSettleBtn')?.addEventListener('click', () => _handleCashBillSettle(inv));
+        document.getElementById('vbSettleTopayBtn')?.addEventListener('click', () => _handleSettleTopay(inv));
+        document.getElementById('vbRecoverTopayBtn')?.addEventListener('click', () => _showRecoverTopayModal(inv, shipments, b2b));
+        document.getElementById('vbReminderBtn')?.addEventListener('click', () => _showReminderModal(inv, b2b));
+    }
+
+    async function _handleCashBillSettle(inv) {
+        if (!confirm(`Bill & settle ${inv.INVOICE_ID} (${_fmtMoney(inv.TOTAL)}) directly into #3003 Cash In Hand?`)) return;
+        try {
+            const res = await callApi('/api/ledger/billing/cash-bill-settle', {
+                invoice_id: inv.INVOICE_ID,
+                inv_date: Date.now(),
+            });
+            if (window.showNotification) showNotification(`Issued ${res.inv_number} & Cash Receipt ${res.rec_no}`, 'success');
+            const fresh = await getAppData().catch(() => null);
+            if (fresh) _initData(fresh);
+            _fetchInvoiceStatuses();
+        } catch (e) {
+            if (window.showNotification) showNotification(e.message || 'Cash bill & settle failed', 'error');
+        }
+    }
+
+    async function _handleSettleTopay(inv) {
+        if (!confirm(`Settle TOPAY invoice ${inv.INV_NUMBER} (${_fmtMoney(inv.TOTAL)}) via #7016 To-Pay Clearing?`)) return;
+        try {
+            const res = await callApi('/api/ledger/billing/settle-topay', {
+                invoice_id: inv.INVOICE_ID || '',
+                inv_number: inv.INV_NUMBER,
+            });
+            if (window.showNotification) showNotification(`Settled ${res.inv_number} via ${res.jrn_no} (#7016)`, 'success');
+            _fetchInvoiceStatuses();
+        } catch (e) {
+            if (window.showNotification) showNotification(e.message || 'Settle TOPAY failed', 'error');
+        }
+    }
+
+    function _showRecoverTopayModal(inv, shipments, b2b) {
+        const today = new Date().toISOString().slice(0, 10);
+        const rows = shipments.map(s => `
+            <label class="flex items-center justify-between gap-2 p-2 border border-gray-200 rounded text-xs cursor-pointer hover:bg-gray-50">
+                <span class="flex items-center gap-2">
+                    <input type="checkbox" class="vb-rec-chk rounded border-gray-300 text-indigo-600" value="${_escapeHtml(s.REFERENCE)}">
+                    <span class="font-mono font-bold">${_escapeHtml(s.AWB_NUMBER || s.REFERENCE)}</span>
+                    <span class="text-gray-500">${_escapeHtml(s.DEST_CITY || '')}</span>
+                </span>
+                <span class="font-mono font-bold text-indigo-700">${_fmtMoney(s.TOTAL)}</span>
+            </label>
+        `).join('');
+
+        document.getElementById('vbRecoverModal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'vbRecoverModal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-content space-y-4 max-w-md">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="text-sm font-bold text-gray-900">Recover Unpaid TOPAY — ${_escapeHtml(inv.INV_NUMBER)}</h3>
+                    <button type="button" onclick="document.getElementById('vbRecoverModal').remove()" class="text-gray-400 font-bold">✕</button>
+                </div>
+                <p class="text-xs text-gray-600">Select AWB(s) where consignee did not pay. Recovery invoice(s) will be billed to <b>${_escapeHtml(b2b?.B2B_NAME || inv.CODE)}</b> via #7016 (no duplicate GST).</p>
+                <div class="max-h-48 overflow-y-auto space-y-1.5">${rows}</div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Recovery Invoice Date *</label>
+                    <input id="vbRecoverDate" type="date" value="${today}" class="form-input text-xs w-full">
+                </div>
+                <div class="flex flex-wrap gap-3 text-xs font-semibold text-gray-800 p-2 bg-slate-50 rounded border border-slate-200">
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbRecClient" type="checkbox"> Client WA</label>
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbRecGroup" type="checkbox"> Group WA</label>
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbRecMail" type="checkbox"> Email</label>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t">
+                    <button type="button" onclick="document.getElementById('vbRecoverModal').remove()" class="btn-ghost btn-sm">Cancel</button>
+                    <button id="vbRecConfirm" type="button" class="btn btn-sm bg-yellow-500 text-white font-bold">Issue Recovery Invoice</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        document.getElementById('vbRecConfirm').onclick = async () => {
+            const refs = Array.from(modal.querySelectorAll('.vb-rec-chk:checked')).map(c => c.value);
+            if (!refs.length) return showNotification?.('Select at least one AWB', 'warning');
+            const btn = document.getElementById('vbRecConfirm');
+            btn.disabled = true;
+            try {
+                const res = await callApi('/api/ledger/billing/recover-topay', {
+                    references: refs,
+                    inv_date: document.getElementById('vbRecoverDate').value,
+                    send_client: !!document.getElementById('vbRecClient')?.checked,
+                    send_group: !!document.getElementById('vbRecGroup')?.checked,
+                    send_mail: !!document.getElementById('vbRecMail')?.checked,
+                });
+                modal.remove();
+                const docs = (res.created || []).map(x => x.doc_no).join(', ');
+                showNotification?.(`Recovery Invoice(s) issued: ${docs}`, 'success');
+                _fetchInvoiceStatuses();
+            } catch (e) {
+                showNotification?.(e.message || 'Recovery failed', 'error');
+                btn.disabled = false;
+            }
+        };
+    }
+
+    function _showReminderModal(inv, b2b) {
+        document.getElementById('vbRemModal')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'vbRemModal';
+        modal.className = 'modal-overlay';
+        modal.innerHTML = `
+            <div class="modal-content space-y-4 max-w-sm">
+                <div class="flex justify-between items-center border-b pb-2">
+                    <h3 class="text-sm font-bold text-gray-900">Send Payment Reminder — ${_escapeHtml(inv.INV_NUMBER)}</h3>
+                    <button type="button" onclick="document.getElementById('vbRemModal').remove()" class="text-gray-400 font-bold">✕</button>
+                </div>
+                <p class="text-xs text-gray-600">Party: <b>${_escapeHtml(b2b?.B2B_NAME || inv.CODE)}</b> &middot; Amount: <b>${_fmtMoney(inv.TOTAL)}</b></p>
+                <div class="p-3 bg-slate-50 rounded border border-slate-200 flex flex-wrap gap-4 text-xs font-semibold text-gray-800">
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbRemClient" type="checkbox" checked> Client WA</label>
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbRemGroup" type="checkbox"> Group WA</label>
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input id="vbRemMail" type="checkbox" checked> Mail</label>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t">
+                    <button type="button" onclick="document.getElementById('vbRemModal').remove()" class="btn-ghost btn-sm">Cancel</button>
+                    <button id="vbRemConfirm" type="button" class="btn btn-sm bg-red-600 text-white font-bold">Send Reminder</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        document.getElementById('vbRemConfirm').onclick = async () => {
+            const btn = document.getElementById('vbRemConfirm');
+            btn.disabled = true;
+            try {
+                const res = await callApi('/api/ledger/billing/send-reminder', {
+                    inv_number: inv.INV_NUMBER,
+                    send_client: !!document.getElementById('vbRemClient')?.checked,
+                    send_group: !!document.getElementById('vbRemGroup')?.checked,
+                    send_mail: !!document.getElementById('vbRemMail')?.checked,
+                });
+                modal.remove();
+                const ch = [res.wa_sent ? 'WhatsApp' : null, res.email_sent ? 'Email' : null].filter(Boolean).join(' & ');
+                showNotification?.(ch ? `Reminder sent via ${ch}` : 'No valid target found', ch ? 'success' : 'warning');
+            } catch (e) {
+                showNotification?.(e.message || 'Reminder failed', 'error');
+                btn.disabled = false;
+            }
+        };
     }
 
     // ── Send Invoice & Exports Modal (WhatsApp Client/Group + Email) ──────────
@@ -1887,6 +2082,12 @@ const VaultBilling = (() => {
                                 <span><i class="fa-solid fa-envelope text-blue-600 mr-0.5"></i> Mail</span>
                             </label>
                         </div>
+                        ${(String(inv.INVOICE_ID || '').toUpperCase().includes('TOPAY') || shipments.some(s => String(s.TOPAY || '').toUpperCase() === 'YES')) ? `
+                            <label class="flex items-center gap-1.5 pt-2 mt-2 border-t border-slate-200 text-xs font-semibold text-indigo-800 cursor-pointer">
+                                <input id="vbCloseAutoSettleTopay" type="checkbox" class="rounded border-gray-300 text-indigo-600">
+                                <span>Auto-settle TOPAY via #7016 Clearing</span>
+                            </label>
+                        ` : ''}
                     </div>
 
                     <p id="vbCloseInvErr" class="text-xs text-red-600 font-bold hidden"></p>
@@ -1929,13 +2130,15 @@ const VaultBilling = (() => {
             const sendClient = !!document.getElementById('vbCloseSendClient')?.checked;
             const sendGroup  = !!document.getElementById('vbCloseSendGroup')?.checked;
             const sendMail   = !!document.getElementById('vbCloseSendMail')?.checked;
+            const autoTopay  = !!document.getElementById('vbCloseAutoSettleTopay')?.checked;
             try {
                 const res = await callApi('/api/issueInvoice', {
-                    invoice_id:  inv.INVOICE_ID,
-                    inv_date:    toMs(invDate),
-                    send_client: sendClient,
-                    send_group:  sendGroup,
-                    send_mail:   sendMail,
+                    invoice_id:        inv.INVOICE_ID,
+                    inv_date:          toMs(invDate),
+                    send_client:       sendClient,
+                    send_group:        sendGroup,
+                    send_mail:         sendMail,
+                    auto_settle_topay: autoTopay,
                 });
                 if (res.status === 'success') {
                     modal.remove();
@@ -2335,6 +2538,7 @@ const VaultBilling = (() => {
         const data = await getAppData().catch(() => null);
         if (data) {
             _initData(data);
+            _fetchInvoiceStatuses();
         } else {
             const msg = document.getElementById('vaultListMsg');
             if (msg) msg.textContent = 'Waiting for live bookings data...';
