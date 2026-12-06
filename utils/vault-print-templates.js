@@ -5,6 +5,42 @@
 
 const VaultPrint = (() => {
 
+    function _getStampSvg() {
+        const cx = 100, cy = 100, color = '#1e3a8a';
+        const topText = 'ADVENTURE OF POSTMAN';
+        const botText = '* post4ex.in *';
+        let chars = '';
+        for (let i = 0; i < topText.length; i++) {
+            const ang = -105 + i * (210 / (topText.length - 1));
+            const rad = ang * Math.PI / 180;
+            const x = (cx + 70 * Math.sin(rad)).toFixed(2);
+            const y = (cy - 70 * Math.cos(rad)).toFixed(2);
+            chars += `<text x="${x}" y="${y}" font-size="13.5" transform="rotate(${ang.toFixed(2)} ${x} ${y})">${topText[i]}</text>`;
+        }
+        for (let i = 0; i < botText.length; i++) {
+            const ang = -56 + i * (112 / (botText.length - 1));
+            const rad = ang * Math.PI / 180;
+            const x = (cx + 72 * Math.sin(rad)).toFixed(2);
+            const y = (cy + 72 * Math.cos(rad)).toFixed(2);
+            chars += `<text x="${x}" y="${y}" font-size="10.5" transform="rotate(${(-ang).toFixed(2)} ${x} ${y})">${botText[i]}</text>`;
+        }
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="66" height="66" style="display:inline-block;transform:rotate(-8deg);opacity:0.9;">
+            <g fill="none" stroke="${color}">
+                <circle cx="${cx}" cy="${cy}" r="90" stroke-width="3.5"/>
+                <circle cx="${cx}" cy="${cy}" r="84" stroke-width="1.2"/>
+                <circle cx="${cx}" cy="${cy}" r="56" stroke-width="1.8"/>
+                <line x1="46" y1="86" x2="154" y2="86" stroke-width="1.2"/>
+                <line x1="46" y1="114" x2="154" y2="114" stroke-width="1.2"/>
+            </g>
+            <g fill="${color}" font-family="Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle">
+                ${chars}
+                <text x="${cx}" y="105" font-size="15" letter-spacing="1.2">DEHRADUN</text>
+                <text x="${cx}" y="78" font-size="7.5">UTTARAKHAND</text>
+                <text x="${cx}" y="128" font-size="7.5">AUTH. SIGN.</text>
+            </g>
+        </svg>`;
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
     function _esc(str) {
         return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -188,6 +224,7 @@ const VaultPrint = (() => {
         if (config.signatory) {
             sigHtml = `
                 <div class="sig">
+                    <div style="margin-bottom:4px;">${_getStampSvg()}</div>
                     <div class="sig-line"></div>
                     <div><strong>${_esc(config.signatory)}</strong></div>
                     ${config.signatorySub ? `<div class="sub">${_esc(config.signatorySub)}</div>` : ''}
@@ -293,7 +330,7 @@ const VaultPrint = (() => {
             <div style="clear:both"></div>
             <div class="sig">
                 <div class="sig-line"></div>
-                <div><strong>Authorized Signatory</strong></div>
+                <div><div style="margin-bottom:4px;">${_getStampSvg()}</div><strong>Authorized Signatory</strong></div>
                 <div class="sub">for ${_esc(clientName)}</div>
             </div>
             <div class="footer">
@@ -340,7 +377,7 @@ const VaultPrint = (() => {
             <div style="clear:both"></div>
             <div class="sig">
                 <div class="sig-line"></div>
-                <div><strong>Authorized Signatory</strong></div>
+                <div><div style="margin-bottom:4px;">${_getStampSvg()}</div><strong>Authorized Signatory</strong></div>
             </div>
             <div class="footer">Generated on: ${new Date().toLocaleString()}</div>`;
         _openPrintWindow(`${label} - ${entry.ENTRY_ID ? entry.ENTRY_ID.substring(0, 10) : 'N/A'}`, body);
@@ -380,7 +417,7 @@ const VaultPrint = (() => {
             <div style="clear:both"></div>
             <div class="sig">
                 <div class="sig-line"></div>
-                <div><strong>Authorized Signatory</strong></div>
+                <div><div style="margin-bottom:4px;">${_getStampSvg()}</div><strong>Authorized Signatory</strong></div>
             </div>
             <div class="footer">Generated on: ${new Date().toLocaleString()}</div>`;
         _openPrintWindow(`Purchase Bill - ${entry.INV_NUMBER || entry.ENTRY_ID?.substring(0, 8) || ''}`, body);
@@ -418,7 +455,7 @@ const VaultPrint = (() => {
             <div style="clear:both"></div>
             <div class="sig">
                 <div class="sig-line"></div>
-                <div><strong>Authorized Signatory</strong></div>
+                <div><div style="margin-bottom:4px;">${_getStampSvg()}</div><strong>Authorized Signatory</strong></div>
             </div>
             <div class="footer">Generated on: ${new Date().toLocaleString()}</div>`;
         _openPrintWindow(`Credit Note - ${entry.ENTRY_ID?.substring(0, 8) || ''}`, body);
@@ -456,7 +493,7 @@ const VaultPrint = (() => {
             <div style="clear:both"></div>
             <div class="sig">
                 <div class="sig-line"></div>
-                <div><strong>Authorized Signatory</strong></div>
+                <div><div style="margin-bottom:4px;">${_getStampSvg()}</div><strong>Authorized Signatory</strong></div>
             </div>
             <div class="footer">Generated on: ${new Date().toLocaleString()}</div>`;
         _openPrintWindow(`Debit Note - ${entry.ENTRY_ID?.substring(0, 8) || ''}`, body);
@@ -512,7 +549,7 @@ const VaultPrint = (() => {
             <div style="clear:both"></div>
             <div class="sig">
                 <div class="sig-line"></div>
-                <div><strong>Authorized Signatory</strong></div>
+                <div><div style="margin-bottom:4px;">${_getStampSvg()}</div><strong>Authorized Signatory</strong></div>
             </div>
             <div class="footer">Generated on: ${new Date().toLocaleString()}</div>`;
         _openPrintWindow(`Journal Voucher - ${entry.TXN_ID || entry.ENTRY_ID?.substring(0, 8) || ''}`, body);
@@ -592,7 +629,7 @@ const VaultPrint = (() => {
             <div style="clear:both"></div>
             <div class="sig">
                 <div class="sig-line"></div>
-                <div><strong>Authorized Signatory</strong></div>
+                <div><div style="margin-bottom:4px;">${_getStampSvg()}</div><strong>Authorized Signatory</strong></div>
             </div>
             <div class="footer">Generated on: ${new Date().toLocaleString()}</div>`;
         _openPrintWindow(`Cash Movement - ${entry.ENTRY_ID?.substring(0, 8) || ''}`, body);
@@ -635,7 +672,7 @@ const VaultPrint = (() => {
                 </div>
                 <div style="text-align:center;width:45%">
                     <div class="sig-line" style="width:100%"></div>
-                    <div><strong>Authorized Signatory</strong></div>
+                    <div><div style="margin-bottom:4px;">${_getStampSvg()}</div><strong>Authorized Signatory</strong></div>
                 </div>
             </div>
             <div class="footer">Generated on: ${new Date().toLocaleString()}</div>`;
@@ -738,7 +775,7 @@ const VaultPrint = (() => {
             <div style="clear:both"></div>
             <div class="sig">
                 <div class="sig-line"></div>
-                <div><strong>Authorized Signatory</strong></div>
+                <div><div style="margin-bottom:4px;">${_getStampSvg()}</div><strong>Authorized Signatory</strong></div>
             </div>
             <div class="footer">This is a computer-generated document. Valid without signature.<br>Generated on: ${new Date().toLocaleString()}</div>`;
         _openPrintWindow(`Salary Slip - ${staff?.STAFF_NAME || ''}`, body);
@@ -1023,6 +1060,7 @@ const VaultPrint = (() => {
                     </div>
                     <div class="signatory-box">
                         <div style="font-size: 10px;">for <b>${_esc(compName)}</b></div>
+                        <div style="margin:2px 0;">${_getStampSvg()}</div>
                         <div class="font-bold" style="font-size: 10.5px;">Authorised Signatory</div>
                     </div>
                 </div>
@@ -1338,6 +1376,7 @@ const VaultPrint = (() => {
         printSupplierSummary,
         printAgedReceivables,
         printAgedPayables,
+        getStampSvg: _getStampSvg,
     };
 })();
 

@@ -403,6 +403,7 @@ const VaultBilling = (() => {
                     </div>
                     <div class="signatory-box">
                         <div style="font-size: 10px;">for <b>${branchName}</b></div>
+                        <div style="margin:2px 0;">${(typeof VaultPrint !== 'undefined' && VaultPrint.getStampSvg) ? VaultPrint.getStampSvg() : ''}</div>
                         <div class="font-bold" style="font-size: 10.5px;">Authorised Signatory</div>
                     </div>
                 </div>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <g fill="none" stroke="#1e3a8a">
+    <circle cx="100" cy="100" r="90" stroke-width="3.5"/>
+    <circle cx="100" cy="100" r="84" stroke-width="1.2"/>
+    <circle cx="100" cy="100" r="56" stroke-width="1.8"/>
+    <line x1="46" y1="86" x2="154" y2="86" stroke-width="1.2"/>
+    <line x1="46" y1="114" x2="154" y2="114" stroke-width="1.2"/>
+  </g>
+  <g fill="#1e3a8a" font-family="Helvetica, Arial, sans-serif" font-weight="bold" text-anchor="middle">
+    <text x="32.39" y="118.12" font-size="13.5" transform="rotate(-105.00 32.39 118.12)">A</text>
+    <text x="30.17" y="104.82" font-size="13.5" transform="rotate(-93.95 30.17 104.82)">D</text>
+    <text x="30.54" y="91.34" font-size="13.5" transform="rotate(-82.89 30.54 91.34)">V</text>
+    <text x="33.49" y="78.19" font-size="13.5" transform="rotate(-71.84 33.49 78.19)">E</text>
+    <text x="38.90" y="65.84" font-size="13.5" transform="rotate(-60.79 38.90 65.84)">N</text>
+    <text x="46.58" y="54.76" font-size="13.5" transform="rotate(-49.74 46.58 54.76)">T</text>
+    <text x="56.25" y="45.36" font-size="13.5" transform="rotate(-38.68 56.25 45.36)">U</text>
+    <text x="67.54" y="37.98" font-size="13.5" transform="rotate(-27.63 67.54 37.98)">R</text>
+    <text x="80.03" y="32.91" font-size="13.5" transform="rotate(-16.58 80.03 32.91)">E</text>
+    <text x="93.26" y="30.33" font-size="13.5" transform="rotate(-5.53 93.26 30.33)"> </text>
+    <text x="106.74" y="30.33" font-size="13.5" transform="rotate(5.53 106.74 30.33)">O</text>
+    <text x="119.97" y="32.91" font-size="13.5" transform="rotate(16.58 119.97 32.91)">F</text>
+    <text x="132.46" y="37.98" font-size="13.5" transform="rotate(27.63 132.46 37.98)"> </text>
+    <text x="143.75" y="45.36" font-size="13.5" transform="rotate(38.68 143.75 45.36)">P</text>
+    <text x="153.42" y="54.76" font-size="13.5" transform="rotate(49.74 153.42 54.76)">O</text>
+    <text x="161.10" y="65.84" font-size="13.5" transform="rotate(60.79 161.10 65.84)">S</text>
+    <text x="166.51" y="78.19" font-size="13.5" transform="rotate(71.84 166.51 78.19)">T</text>
+    <text x="169.46" y="91.34" font-size="13.5" transform="rotate(82.89 169.46 91.34)">M</text>
+    <text x="169.83" y="104.82" font-size="13.5" transform="rotate(93.95 169.83 104.82)">A</text>
+    <text x="167.61" y="118.12" font-size="13.5" transform="rotate(105.00 167.61 118.12)">N</text>
+    <text x="40.31" y="140.26" font-size="10.5" transform="rotate(56.00 40.31 140.26)">*</text>
+    <text x="47.01" y="148.75" font-size="10.5" transform="rotate(47.38 47.01 148.75)"> </text>
+    <text x="54.91" y="156.14" font-size="10.5" transform="rotate(38.77 54.91 156.14)">p</text>
+    <text x="63.83" y="162.26" font-size="10.5" transform="rotate(30.15 63.83 162.26)">o</text>
+    <text x="73.57" y="166.97" font-size="10.5" transform="rotate(21.54 73.57 166.97)">s</text>
+    <text x="83.90" y="170.18" font-size="10.5" transform="rotate(12.92 83.90 170.18)">t</text>
+    <text x="94.59" y="171.80" font-size="10.5" transform="rotate(4.31 94.59 171.80)">4</text>
+    <text x="105.41" y="171.80" font-size="10.5" transform="rotate(-4.31 105.41 171.80)">e</text>
+    <text x="116.10" y="170.18" font-size="10.5" transform="rotate(-12.92 116.10 170.18)">x</text>
+    <text x="126.43" y="166.97" font-size="10.5" transform="rotate(-21.54 126.43 166.97)">.</text>
+    <text x="136.17" y="162.26" font-size="10.5" transform="rotate(-30.15 136.17 162.26)">i</text>
+    <text x="145.09" y="156.14" font-size="10.5" transform="rotate(-38.77 145.09 156.14)">n</text>
+    <text x="152.99" y="148.75" font-size="10.5" transform="rotate(-47.38 152.99 148.75)"> </text>
+    <text x="159.69" y="140.26" font-size="10.5" transform="rotate(-56.00 159.69 140.26)">*</text>
+    <text x="100" y="105" font-size="15" letter-spacing="1.2">DEHRADUN</text>
+    <text x="100" y="78" font-size="7.5">UTTARAKHAND</text>
+    <text x="100" y="128" font-size="7.5">AUTH. SIGN.</text>
+  </g>
+</svg>
