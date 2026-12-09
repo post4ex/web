@@ -100,7 +100,7 @@ window.VAULT_PERMISSIONS = VAULT_PERMISSIONS;
 const PAGE_CONFIG = {
     'dashboard.html':    'CLIENT',
     'Calculator.html':   'CLIENT',
-    'orders.html':       'CLIENT',
+    'booking.html':      'CLIENT',
     'PickupRequest.html':'CLIENT',
 
     'ticket.html':       'CLIENT',

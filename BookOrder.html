@@ -436,7 +436,10 @@
 
                         <!-- Product Details Grid — hidden on mobile, use popup -->
                         <div id="desktopProductRow" class="hidden md:grid grid-cols-4 border border-gray-400">
-                            <input type="text" id="product_name" name="product_name" placeholder="Prod" class="w-full p-1 border-r border-gray-300 focus:ring-blue-500 focus:border-blue-500">
+                            <div class="autocomplete-container border-r border-gray-300">
+                                <input type="text" id="product_name" name="product_name" placeholder="Prod / HSN" class="w-full p-1 focus:ring-blue-500 focus:border-blue-500" autocomplete="off">
+                                <ul id="product_autocomplete_results" class="autocomplete-results hidden" style="min-width:260px;"></ul>
+                            </div>
                             <div class="flex border-r border-gray-300">
                                 <input type="text" id="doc_no" name="doc_no" placeholder="DocNo" class="w-0 flex-1 p-1 border-r border-gray-300 focus:ring-blue-500 focus:border-blue-500 min-w-0">
                                 <select id="product_type" name="product_type" class="w-0 flex-1 p-1 focus:ring-blue-500 focus:border-blue-500 min-w-0">
@@ -455,6 +458,7 @@
                                 <input type="number" id="amount" name="amount" placeholder="Amt" class="w-0 flex-1 p-1 focus:ring-blue-500 focus:border-blue-500 min-w-0">
                             </div>
                         </div>
+                        <div id="hsnHintMessage" class="text-xs text-blue-600 px-2 hidden"></div>
                         <div id="ewayStatusMessage" class="text-xs text-red-500 mt-1 px-2"></div>
 
                         <!-- Mobile Add Buttons — hidden on desktop -->
@@ -891,6 +895,7 @@
     <script src="jawaS/book-order.js"></script>
     <script src="utils/awb-detect.js"></script>
     <script src="utils/docgen.js"></script>
+    <script src="utils/hsn-autocomplete.js"></script>
     <script src="jawaS/mini-uploader.js"></script>
     <script type="module">
         import { openAddContactModal } from './jawaS/book-order-add-contact.js';
@@ -1128,8 +1133,12 @@
             <div id="mobileProdError" class="text-xs text-red-500 hidden"></div>
             <div class="space-y-3">
                 <div>
-                    <label class="text-xs text-gray-500">Product Name</label>
-                    <input type="text" id="m_product_name" placeholder="Product" class="w-full mt-1 p-2 border border-gray-300 rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500">
+                    <label class="text-xs text-gray-500">Product Name / HSN</label>
+                    <div class="autocomplete-container">
+                        <input type="text" id="m_product_name" placeholder="Product or HSN" class="w-full mt-1 p-2 border border-gray-300 rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500" autocomplete="off">
+                        <ul id="m_product_autocomplete_results" class="autocomplete-results hidden"></ul>
+                    </div>
+                    <div id="m_hsnHintMessage" class="text-xs text-blue-600 mt-1 hidden"></div>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>

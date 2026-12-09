@@ -201,6 +201,8 @@ function handleAssignCarrierTile(fromHistory = false) {
         _pushShipmentsHistoryState('split', 'assign-carrier');
     }
     // Initialize if not already done
+    window.ShipmentsReports?.hideReportView?.();
+    window.ShipmentsReports?.syncTileButton?.('assign-carrier');
     if (typeof initAssignCarrierTile === 'function') {
         const d = window._acData || window._lastAcData || (typeof appData !== 'undefined' ? appData : null);
         if (d) {
@@ -233,6 +235,8 @@ function handleTileClick(tile, fromHistory = false) {
     document.getElementById('tatQuickFilters').style.display = 'none';
     document.getElementById('tatQuickFilters').innerHTML = '';
     showSplitView(_tileLabels[tile] || 'Shipments');
+    window.ShipmentsReports?.hideReportView?.();
+    window.ShipmentsReports?.syncTileButton?.(tile);
     applyFilters();
     if (!fromHistory) {
         _pushShipmentsHistoryState('split', tile);
@@ -806,6 +810,7 @@ function showDetailView(fromHistory = false) {
         }
     }
     ui.emptyView.classList.add('hidden');
+    window.ShipmentsReports?.hideReportView?.();
     ui.detailView.classList.remove('hidden');
 }
 

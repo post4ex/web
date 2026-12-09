@@ -10,6 +10,7 @@ const AdminB2B2C = (() => {
     let allParentClients = {};
     let isUpdateMode = false;
     let currentUid = null;
+    let _selectedCountryMeta = null;
     let ui = {};
 
     // ── Constants ─────────────────────────────────────────────────────────────
@@ -75,9 +76,15 @@ const AdminB2B2C = (() => {
 
             <!-- B2B2C Form Card -->
             <div id="b2b2cEditContainer" class="detail-card hidden">
-                <div class="detail-card-header flex justify-between items-center">
+                <div class="detail-card-header flex justify-between items-center gap-3">
                     <h2 id="b2b2cFormTitle" class="text-base font-bold text-gray-800">B2B2C Client Form</h2>
-                    <button type="button" id="b2b2cCancelEditBtn" class="btn-ghost btn-sm">Cancel</button>
+                    <div class="flex items-center gap-4">
+                        <label class="flex items-center gap-1.5 cursor-pointer text-sm text-gray-700 font-medium">
+                            <input type="checkbox" id="b2b2cGlobal" class="h-4 w-4 text-blue-600 border-gray-300 rounded">
+                            <span>Is Contact Global</span>
+                        </label>
+                        <button type="button" id="b2b2cCancelEditBtn" class="btn-ghost btn-sm">Cancel</button>
+                    </div>
                 </div>
                 <div class="detail-card-body">
                     <form id="b2b2cForm" class="space-y-4">
@@ -158,14 +165,21 @@ const AdminB2B2C = (() => {
                                     <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Delivery Address *</label>
                                     <input name="ADDRESS" required class="form-input" placeholder="Complete street address, shop/plot number, landmark">
                                 </div>
+                                <div id="b2b2cCountryWrap" class="md:col-span-4 relative hidden">
+                                    <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Country *</label>
+                                    <input name="COUNTRY" id="b2b2cCountry" class="form-input uppercase" autocomplete="off" placeholder="Search country e.g. United States">
+                                    <div id="b2b2cCountryResults" class="absolute z-20 w-full bg-white border border-gray-300 rounded-md mt-1 max-h-48 overflow-y-auto hidden shadow-md"></div>
+                                </div>
                                 <div class="md:col-span-1 relative">
                                     <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Pincode *</label>
-                                    <input name="PINCODE" id="b2b2cPincode" required class="form-input font-mono" maxlength="6" placeholder="e.g. 248001">
+                                    <input name="PINCODE" id="b2b2cPincode" required class="form-input font-mono" maxlength="15" autocomplete="off" placeholder="e.g. 248001">
                                     <span id="b2b2cPincodeStatus" class="absolute right-3 top-7 text-sm pointer-events-none"></span>
+                                    <div id="b2b2cPincodeResults" class="absolute z-20 w-full bg-white border border-gray-300 rounded-md mt-1 max-h-48 overflow-y-auto hidden shadow-md"></div>
                                 </div>
-                                <div class="md:col-span-1">
+                                <div class="md:col-span-1 relative">
                                     <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">City</label>
-                                    <input name="CITY" id="b2b2cCity" class="form-input readonly-input" readonly placeholder="Auto-populated">
+                                    <input name="CITY" id="b2b2cCity" class="form-input readonly-input" autocomplete="off" readonly placeholder="Auto-populated">
+                                    <div id="b2b2cCityResults" class="absolute z-20 w-full bg-white border border-gray-300 rounded-md mt-1 max-h-48 overflow-y-auto hidden shadow-md"></div>
                                 </div>
                                 <div class="md:col-span-1">
                                     <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">State</label>
@@ -811,6 +825,17 @@ const AdminB2B2C = (() => {
             const el = ui.form.querySelector(`[name="${f}"]`);
             if (el) { el.readOnly = true; el.classList.add('readonly-input'); }
         });
+        const gEl = document.getElementById('b2b2cGlobal');
+        const cWrap = document.getElementById('b2b2cCountryWrap');
+        const cEl = document.getElementById('b2b2cCountry');
+        const isGlob = String(client.GLOBAL || '').toUpperCase() === 'Y';
+        if (gEl) gEl.checked = isGlob;
+        if (cWrap) cWrap.classList.toggle('hidden', !isGlob);
+        if (cEl) {
+            cEl.value = client.COUNTRY || (isGlob ? '' : 'INDIA');
+            cEl.readOnly = false;
+            cEl.classList.remove('readonly-input');
+        }
         ui.parentClientSearchInput.readOnly = true;
         ui.parentClientSearchInput.classList.add('readonly-input');
 
@@ -843,6 +868,20 @@ const AdminB2B2C = (() => {
             if (el && !DERIVED_FIELDS.includes(f)) { el.readOnly = false; el.classList.remove('readonly-input'); }
         });
         _lockDerived();
+        _selectedCountryMeta = null;
+        const gEl = document.getElementById('b2b2cGlobal');
+        const cWrap = document.getElementById('b2b2cCountryWrap');
+        const cEl = document.getElementById('b2b2cCountry');
+        if (gEl) gEl.checked = false;
+        if (cWrap) cWrap.classList.add('hidden');
+        if (cEl) cEl.value = '';
+        if (ui.pincodeInput) {
+            ui.pincodeInput.required = true;
+            ui.pincodeInput.readOnly = false;
+            ui.pincodeInput.placeholder = 'e.g. 248001';
+            ui.pincodeInput.classList.remove('readonly-input');
+        }
+        if (ui.cityInput) ui.cityInput.placeholder = 'Auto-populated';
     }
 
     function _clearPincodeFields() {
@@ -922,11 +961,20 @@ const AdminB2B2C = (() => {
                     const el = ui.form.querySelector(`[name="${f}"]`);
                     if (el) payload[f] = el.value;
                 });
+                const gEl = document.getElementById('b2b2cGlobal');
+                const cEl = document.getElementById('b2b2cCountry');
+                if (gEl) payload.GLOBAL = gEl.checked ? 'Y' : 'N';
+                if (cEl) payload.COUNTRY = (gEl?.checked ? cEl.value.trim().toUpperCase() : 'INDIA') || 'INDIA';
                 result = await b2b2cUpdate(uid, payload);  // OTP auto-asked inside callApi
             } else {
                 const data = {};
                 new FormData(ui.form).forEach((v, k) => { data[k] = v; });
                 data.MOBILE = _joinMobile();
+                const gEl = document.getElementById('b2b2cGlobal');
+                const cEl = document.getElementById('b2b2cCountry');
+                data.GLOBAL = gEl?.checked ? 'Y' : 'N';
+                data.COUNTRY = (gEl?.checked ? (cEl?.value || '').trim().toUpperCase() : 'INDIA') || 'INDIA';
+                if (gEl?.checked && !data.ZONE) data.ZONE = _selectedCountryMeta?.country_code || 'INTL';
                 result = await b2b2cCreate(data);
             }
 
@@ -1047,10 +1095,147 @@ const AdminB2B2C = (() => {
 
         ui.pincodeInput.addEventListener('input', async () => {
             ui.pincodeStatus.innerHTML = '';
+            const gEl = document.getElementById('b2b2cGlobal');
+            if (gEl?.checked || (_selectedCountryMeta?.country_code && _selectedCountryMeta.country_code !== 'IN')) return;
             const pin = ui.pincodeInput.value.trim();
             if (pin.length < 6) { _clearPincodeFields(); _lockDerived(); }
             else if (pin.length === 6 && /^\d{6}$/.test(pin)) await _lookupPincode(pin);
         });
+
+        // ── Global / Country / International Zip & City Typeahead ──
+        const gEl      = document.getElementById('b2b2cGlobal');
+        const cWrap    = document.getElementById('b2b2cCountryWrap');
+        const cInput   = document.getElementById('b2b2cCountry');
+        const cResEl   = document.getElementById('b2b2cCountryResults');
+        const pinResEl = document.getElementById('b2b2cPincodeResults');
+        const cityResEl= document.getElementById('b2b2cCityResults');
+
+        const isGlobalActive = () => Boolean(gEl?.checked || (_selectedCountryMeta?.country_code && _selectedCountryMeta.country_code !== 'IN'));
+
+        const applyAdminCountryRules = (meta) => {
+            _selectedCountryMeta = meta || null;
+            if (!meta) return;
+            const isIntl = meta.country_code && meta.country_code !== 'IN';
+            if (gEl && isIntl) gEl.checked = true;
+            const pinAvail = Number(meta.pincode_avail ?? 1);
+            if (ui.cityInput) {
+                ui.cityInput.readOnly = false;
+                ui.cityInput.classList.remove('readonly-input');
+            }
+            if (ui.stateInput) {
+                ui.stateInput.readOnly = false;
+                ui.stateInput.classList.remove('readonly-input');
+            }
+            if (pinAvail === 1) {
+                if (ui.pincodeInput) {
+                    ui.pincodeInput.readOnly = false;
+                    ui.pincodeInput.required = true;
+                    ui.pincodeInput.placeholder = isIntl ? 'Zip / Pincode *' : 'e.g. 248001';
+                    ui.pincodeInput.classList.remove('readonly-input');
+                    ui.pincodeInput.focus();
+                }
+                if (ui.cityInput) ui.cityInput.placeholder = 'City';
+            } else {
+                if (ui.pincodeInput) {
+                    ui.pincodeInput.value = '';
+                    ui.pincodeInput.required = false;
+                    ui.pincodeInput.readOnly = true;
+                    ui.pincodeInput.placeholder = 'No Pincode (City only)';
+                    ui.pincodeInput.classList.add('readonly-input');
+                    ui.pincodeStatus.innerHTML = '';
+                }
+                if (ui.cityInput) {
+                    ui.cityInput.placeholder = 'City *';
+                    ui.cityInput.focus();
+                }
+            }
+        };
+
+        if (gEl) {
+            gEl.addEventListener('change', () => {
+                const on = gEl.checked;
+                if (cWrap) cWrap.classList.toggle('hidden', !on);
+                if (on) {
+                    if (cInput) {
+                        if (cInput.value.trim().toUpperCase() === 'INDIA') cInput.value = '';
+                        cInput.focus();
+                    }
+                } else {
+                    _selectedCountryMeta = null;
+                    if (cInput) cInput.value = '';
+                    if (ui.pincodeInput) {
+                        ui.pincodeInput.required = true;
+                        ui.pincodeInput.readOnly = false;
+                        ui.pincodeInput.placeholder = 'e.g. 248001';
+                        ui.pincodeInput.classList.remove('readonly-input');
+                    }
+                    _lockDerived();
+                }
+            });
+        }
+
+        function attachAdminAc(inputEl, listEl, minLen, fetchUrl, renderRow, onSelect) {
+            if (!inputEl || !listEl) return;
+            let tmr = null, rows = [];
+            const close = () => { listEl.classList.add('hidden'); listEl.innerHTML = ''; rows = []; };
+            listEl.addEventListener('mousedown', (e) => {
+                const rowEl = e.target.closest('[data-idx]');
+                if (!rowEl) return;
+                e.preventDefault();
+                const i = parseInt(rowEl.getAttribute('data-idx'), 10);
+                if (!isNaN(i) && rows[i]) { onSelect(rows[i]); close(); }
+            });
+            inputEl.addEventListener('input', () => {
+                const url = fetchUrl(inputEl.value.trim());
+                clearTimeout(tmr);
+                if (!url || inputEl.value.trim().length < minLen) { close(); return; }
+                tmr = setTimeout(async () => {
+                    try {
+                        const res = await callApi(url, {}, 'GET');
+                        rows = Array.isArray(res?.data) ? res.data : [];
+                        if (!rows.length) { close(); return; }
+                        listEl.innerHTML = rows.map((r, i) => `<div data-idx="${i}" class="px-3 py-2 text-xs hover:bg-indigo-50 cursor-pointer border-b border-gray-100">${renderRow(r)}</div>`).join('');
+                        listEl.classList.remove('hidden');
+                    } catch (_) { close(); }
+                }, 220);
+            });
+            inputEl.addEventListener('blur', () => setTimeout(close, 150));
+        }
+
+        attachAdminAc(
+            cInput, cResEl, 2,
+            (q) => `/api/skart/countries?q=${encodeURIComponent(q)}`,
+            (r) => `<div class="font-semibold text-gray-800">${r.country_name || ''}</div><div class="text-gray-500">${r.country_code || ''} &bull; +${r.isd_code || ''} &bull; ${r.region || ''}</div>`,
+            (r) => { cInput.value = r.country_name || ''; applyAdminCountryRules(r); }
+        );
+        attachAdminAc(
+            ui.pincodeInput, pinResEl, 2,
+            (q) => isGlobalActive() && _selectedCountryMeta?.country_code ? `/api/skart/intl-pincode?country_code=${encodeURIComponent(_selectedCountryMeta.country_code)}&zipcode=${encodeURIComponent(q)}` : null,
+            (r) => `<div class="font-semibold text-gray-800">${r.city_area || r.zipcode || ''}</div><div class="text-gray-500">${r.zipcode || ''} &bull; ${r.state || ''}</div>`,
+            (r) => {
+                if (ui.cityInput) ui.cityInput.value = (r.city_area || '').toUpperCase();
+                if (ui.stateInput) ui.stateInput.value = r.state || '';
+                const csEl = ui.form.querySelector('[name="CODE_STATE"]');
+                if (csEl) csEl.value = r.state_code || '';
+                if (ui.pincodeInput && r.zipcode) ui.pincodeInput.value = r.zipcode;
+            }
+        );
+        attachAdminAc(
+            ui.cityInput, cityResEl, 2,
+            (q) => {
+                if (!isGlobalActive() || !_selectedCountryMeta?.country_code) return null;
+                const zipParam = Number(_selectedCountryMeta.pincode_avail ?? 1) === 0 ? '&zipcode=0000' : '';
+                return `/api/skart/intl-pincode?country_code=${encodeURIComponent(_selectedCountryMeta.country_code)}${zipParam}&city=${encodeURIComponent(q)}`;
+            },
+            (r) => `<div class="font-semibold text-gray-800">${r.city_area || ''}</div><div class="text-gray-500">${r.zipcode || ''} &bull; ${r.state || ''}</div>`,
+            (r) => {
+                if (ui.cityInput) ui.cityInput.value = (r.city_area || '').toUpperCase();
+                if (ui.stateInput) ui.stateInput.value = r.state || '';
+                const csEl = ui.form.querySelector('[name="CODE_STATE"]');
+                if (csEl) csEl.value = r.state_code || '';
+                if (ui.pincodeInput && Number(_selectedCountryMeta?.pincode_avail ?? 1) === 1 && r.zipcode) ui.pincodeInput.value = r.zipcode;
+            }
+        );
 
         ui.deleteButton.addEventListener('click', () => {
             if (!currentUid) return;

@@ -95,15 +95,27 @@ function initAssignCarrierTile(data) {
     let allShipments = [];
     let activeEl     = null;
 
-    // --- Build carrier options ---
-    const carrierData = Object.values(data.CARRIERS || {});
-    carrierSelect.innerHTML = '<option value="">Select a carrier</option>';
-    carrierData.forEach(c => {
-        const o = document.createElement('option');
-        o.value = c.COMPANY_CODE;
-        o.textContent = c.COMPANY_CODE;
-        carrierSelect.appendChild(o);
-    });
+    // --- Build carrier options ONLY when carrier list actually changes (prevents dropdown flicker/reset) ---
+    const carrierCodes = Object.values(data.CARRIERS || {})
+        .map(c => String(c?.COMPANY_CODE || '').trim())
+        .filter(Boolean)
+        .filter((v, i, a) => a.indexOf(v) === i)
+        .sort((a, b) => a.localeCompare(b));
+    const carrierSig = carrierCodes.join('|');
+    if (carrierSelect.dataset.sig !== carrierSig) {
+        const prevCarrierVal = carrierSelect.value;
+        carrierSelect.innerHTML = '<option value="">Select a carrier</option>';
+        carrierCodes.forEach(code => {
+            const o = document.createElement('option');
+            o.value = code;
+            o.textContent = code;
+            carrierSelect.appendChild(o);
+        });
+        carrierSelect.dataset.sig = carrierSig;
+        if (prevCarrierVal && carrierCodes.includes(prevCarrierVal)) {
+            carrierSelect.value = prevCarrierVal;
+        }
+    }
 
     // --- Name lookup ---
     const b2b2cData   = Object.values(data.B2B2C || {});
@@ -145,9 +157,10 @@ function initAssignCarrierTile(data) {
 
     // --- SELECT ---
     function selectShipment(shipment, li) {
-        if (activeEl) activeEl.classList.remove('selected');
+        listEl.querySelectorAll('li.selected').forEach(el => el.classList.remove('selected'));
         li.classList.add('selected');
         activeEl = li;
+        form._acActiveEl = li;
 
         referenceInput.value = shipment.REFERENCE || '';
         const orderDateEl    = document.getElementById('ac-order-date');
@@ -166,6 +179,7 @@ function initAssignCarrierTile(data) {
         responseMessage.classList.add('hidden');
 
         emptyView.classList.add('hidden');
+        document.getElementById('acReportView')?.classList.add('hidden');
         formView.classList.remove('hidden');
         mainPane.classList.remove('hidden');
         aside.classList.add('hidden');
@@ -216,6 +230,7 @@ function initAssignCarrierTile(data) {
     // Preserve scroll position if list was already scrolled
     const prevScrollTop = listEl ? listEl.scrollTop : 0;
     form._allShipments = allShipments;
+    form._renderList = renderList;
     const currentQ = searchInput?.value?.toLowerCase()?.trim() || '';
     if (currentQ) {
         renderList(allShipments.filter(s =>
@@ -242,7 +257,7 @@ function initAssignCarrierTile(data) {
                 (s.CONSIGNOR || '').toLowerCase().includes(q) ||
                 (s.CONSIGNEE || '').toLowerCase().includes(q)
             );
-            renderList(filtered);
+            (form._renderList || renderList)(filtered);
         });
 
         // mobile back-to-list
@@ -313,9 +328,10 @@ function initAssignCarrierTile(data) {
                 await updateOrder(reference, fields);
                 responseMessage.textContent = 'Order updated successfully.';
                 responseMessage.className   = 'mt-4 p-4 text-sm rounded-md bg-green-100 text-green-800';
-                if (activeEl) {
-                    activeEl.classList.add('border-green-400', 'bg-green-50');
-                    setTimeout(() => activeEl?.classList.remove('border-green-400', 'bg-green-50'), 2000);
+                const curActiveEl = form._acActiveEl || listEl.querySelector(`li[data-ref="${reference}"]`);
+                if (curActiveEl) {
+                    curActiveEl.classList.add('border-green-400', 'bg-green-50');
+                    setTimeout(() => curActiveEl?.classList.remove('border-green-400', 'bg-green-50'), 2000);
                 }
             } catch (error) {
                 responseMessage.textContent = `Error: ${error.message}`;

@@ -21,7 +21,13 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
     };
 
     const orderData = {
-        INVOICE_ID:     generateInvoiceId(code, billCycle || '', orderDate, document.getElementById('payment_topay')?.checked),
+        INVOICE_ID:     generateInvoiceId(
+            code,
+            billCycle || '',
+            orderDate,
+            document.getElementById('payment_topay')?.checked,
+            document.getElementById('payment_cod')?.checked
+        ),
         CODE:           code,
         BRANCH:         cleanValue(document.getElementById('display_branch').textContent),
         ORDER_DATE:     orderDate,
@@ -89,8 +95,10 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
         })),
         products: consignmentProducts.map(p => ({
                 DOC_NUMBER: p.docNo,
-                DOC_TYPE:   p.type,
+                DOC_TYPE:   p.type || 'INV',
                 PRODUCT:    p.name,
+                HSN_CODE:   p.hsnCode || '',
+                QTY:        Number(p.qty) || 1,
                 AMOUNT:     p.amount || 0,
                 EWAY_IF:    p.ewayBill || ''
             }))

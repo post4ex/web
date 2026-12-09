@@ -155,6 +155,7 @@ const VaultBillingConsole = (() => {
                         </div>
                         <div class="flex items-center gap-1 mt-1 flex-wrap">
                             ${b.is_topay ? `<span class="px-1 bg-red-100 text-red-700 font-bold rounded" style="font-size:10px;">TOPAY</span>` : ''}
+                            ${b.is_cod ? `<span class="px-1 bg-indigo-100 text-indigo-800 font-bold rounded" style="font-size:10px;">COD</span>` : ''}
                             ${b.is_legacy_ungrouped ? `<span class="px-1 bg-yellow-100 text-yellow-800 font-bold rounded" style="font-size:10px;">UNGROUPED</span>` : ''}
                             ${b.gst_inc === 'N' ? `<span class="px-1 bg-emerald-100 text-emerald-800 font-bold rounded" style="font-size:10px;">BOS (0% GST)</span>` : ''}
                         </div>

@@ -38,6 +38,9 @@ const fields = {
     airlineTat: document.getElementById('ac_airline_tat'),
     surfaceTat: document.getElementById('ac_surface_tat'),
     premiumTat: document.getElementById('ac_premium_tat'),
+    global:      document.getElementById('ac_global'),
+    country:     document.getElementById('ac_country'),
+    countryWrap: document.getElementById('ac_country_wrap'),
 };
 
 const LOGISTICS_FIELDS = ['zone', 'oda', 'expressTat', 'airlineTat', 'surfaceTat', 'premiumTat'];
@@ -45,6 +48,56 @@ const TAT_FIELDS = ['airlineTat', 'surfaceTat', 'premiumTat'];
 
 let addContactType = null; // 'sender' | 'receiver'
 let editingUid = null;     // UID when in edit mode
+let selectedCountryMeta = null; // { country_id, country_code, country_name, pincode_avail, city_avail }
+
+function isGlobalContactMode() {
+    if (fields.global && fields.global.checked) return true;
+    if (selectedCountryMeta && selectedCountryMeta.country_code && selectedCountryMeta.country_code !== 'IN') return true;
+    return false;
+}
+
+function applyCountryFieldRules(meta) {
+    selectedCountryMeta = meta || null;
+    if (!meta) return;
+    const isIntl = meta.country_code && meta.country_code !== 'IN';
+    if (fields.global && isIntl) fields.global.checked = true;
+
+    const pinAvail = Number(meta.pincode_avail ?? 1);
+    if (fields.city) {
+        fields.city.readOnly = false;
+        fields.city.classList.remove('bg-gray-50');
+        fields.city.classList.add('bg-white');
+    }
+    if (fields.state) {
+        fields.state.readOnly = false;
+        fields.state.classList.remove('bg-gray-50');
+        fields.state.classList.add('bg-white');
+    }
+
+    if (pinAvail === 1) {
+        if (fields.pincode) {
+            fields.pincode.readOnly = false;
+            fields.pincode.placeholder = isIntl ? 'Zip / Pincode *' : 'Pincode *';
+            fields.pincode.classList.remove('bg-gray-100', 'cursor-not-allowed');
+            fields.pincode.classList.add('bg-white');
+            fields.pincode.focus();
+        }
+        if (fields.city) fields.city.placeholder = 'City';
+    } else {
+        if (fields.pincode) {
+            fields.pincode.value = '';
+            fields.pincode.readOnly = true;
+            fields.pincode.placeholder = 'No Pincode (City only)';
+            fields.pincode.classList.add('bg-gray-100', 'cursor-not-allowed');
+            fields.pincode.classList.remove('bg-white');
+            if (pinStatus) pinStatus.textContent = '';
+        }
+        if (fields.city) {
+            fields.city.placeholder = 'City *';
+            fields.city.focus();
+        }
+    }
+}
 
 // --- PINCODE HELPERS ---
 
@@ -127,6 +180,24 @@ export function openAddContactModal(type, inputEl, displayEl, editContact = null
 
     addContactType = type;
     editingUid = editContact ? (editContact.UID || null) : null;
+    selectedCountryMeta = null;
+    if (fields.countryWrap) fields.countryWrap.classList.add('hidden');
+    if (fields.pincode) {
+        fields.pincode.readOnly = false;
+        fields.pincode.placeholder = 'Pincode *';
+        fields.pincode.classList.remove('bg-gray-100', 'cursor-not-allowed');
+    }
+    if (fields.city) {
+        fields.city.readOnly = true;
+        fields.city.placeholder = 'City';
+        fields.city.classList.add('bg-gray-50');
+        fields.city.classList.remove('bg-white');
+    }
+    if (fields.state) {
+        fields.state.readOnly = true;
+        fields.state.classList.add('bg-gray-50');
+        fields.state.classList.remove('bg-white');
+    }
 
     form.reset();
     clearDerivedFields();
@@ -173,6 +244,15 @@ export function openAddContactModal(type, inputEl, displayEl, editContact = null
         fields.airlineTat.value = editContact.AIRLINE_TAT || '';
         fields.surfaceTat.value = editContact.SURFACE_TAT || '';
         fields.premiumTat.value = editContact.PREMIUM_TAT || '';
+        const isGlob = String(editContact.GLOBAL || '').toUpperCase() === 'Y';
+        if (fields.global) fields.global.checked = isGlob;
+        if (fields.countryWrap) fields.countryWrap.classList.toggle('hidden', !isGlob);
+        if (fields.country) {
+            fields.country.value = editContact.COUNTRY || (isGlob ? '' : 'INDIA');
+            fields.country.readOnly = false;
+            fields.country.classList.remove('bg-gray-100', 'cursor-not-allowed');
+            fields.country.classList.add('bg-white');
+        }
 
         // Lock non-editable fields per API definition (NAME, PINCODE, GSTIN, PAN, AADHAAR, LOGISTICS)
         ['name', 'pincode', 'gst', 'pan', 'aadhaar'].forEach(k => {
@@ -238,6 +318,10 @@ if (fields.pincode) {
     fields.pincode.addEventListener('input', async () => {
         // Only run lookup if not in edit mode
         if (editingUid) return;
+        if (isGlobalContactMode()) {
+            if (pinStatus) pinStatus.textContent = '';
+            return;
+        }
         const val = fields.pincode.value.trim();
         if (val.length === 6 && /^\d{6}$/.test(val)) {
             await lookupPincode(val);
@@ -280,17 +364,21 @@ if (saveBtn) {
         }
 
         if (!editingUid) {
-            if (!name || !pincode) {
-                errorEl.textContent = 'Name and Pincode are required.';
+            const globalMode = isGlobalContactMode();
+            const pinRequired = !globalMode || Number(selectedCountryMeta?.pincode_avail ?? 1) === 1;
+            if (!name || (pinRequired && !pincode)) {
+                errorEl.textContent = pinRequired ? 'Name and Pincode are required.' : 'Name is required.';
                 errorEl.classList.remove('hidden');
                 return;
             }
-            if (!fields.city.value) {
-                errorEl.textContent = 'Pincode not resolved — enter a valid pincode.';
+            if (!fields.city.value.trim()) {
+                errorEl.textContent = globalMode
+                    ? 'City is required.'
+                    : 'Pincode not resolved — enter a valid pincode.';
                 errorEl.classList.remove('hidden');
                 return;
             }
-            if (!zone) {
+            if (!globalMode && !zone) {
                 errorEl.textContent = 'Zone is required. Enter it manually if not auto-filled.';
                 errorEl.classList.remove('hidden');
                 return;
@@ -304,6 +392,8 @@ if (saveBtn) {
                 ADDRESS: address,
                 EMAIL:   fields.email.value.trim() || null,
                 CARRIER: fields.carrier.value.trim() || null,
+                ...(fields.global ? { GLOBAL: fields.global.checked ? 'Y' : 'N' } : {}),
+                ...(fields.country ? { COUNTRY: (fields.global?.checked ? fields.country.value.trim().toUpperCase() : 'INDIA') || 'INDIA' } : {}),
             };
         } else {
             payload = {
@@ -322,12 +412,14 @@ if (saveBtn) {
                 STATE:       fields.state.value,
                 CODE_STATE:  fields.stateCode.value,
                 GST_CODE:    fields.gstCode.value,
-                ZONE:        zone,
+                ZONE:        zone || (isGlobalContactMode() ? (selectedCountryMeta?.country_code || 'INTL') : ''),
                 ODA:         fields.oda.value.trim() || null,
                 EXPRESS_TAT: fields.expressTat.value,
                 AIRLINE_TAT: fields.airlineTat.value,
                 SURFACE_TAT: fields.surfaceTat.value,
                 PREMIUM_TAT: fields.premiumTat.value,
+                ...(fields.global ? { GLOBAL: fields.global.checked ? 'Y' : 'N' } : {}),
+                ...(fields.country ? { COUNTRY: (fields.global?.checked ? fields.country.value.trim().toUpperCase() : 'INDIA') || 'INDIA' } : {}),
             };
         }
 
@@ -384,5 +476,210 @@ if (saveBtn) {
             if (spinner) spinner.classList.add('hidden');
         }
     });
+
+    if (fields.global) {
+        fields.global.addEventListener('change', () => {
+            const on = fields.global.checked;
+            if (fields.countryWrap) fields.countryWrap.classList.toggle('hidden', !on);
+            if (on) {
+                if (fields.country) {
+                    if (fields.country.value.trim().toUpperCase() === 'INDIA') fields.country.value = '';
+                    fields.country.focus();
+                }
+            } else {
+                selectedCountryMeta = null;
+                if (fields.country) fields.country.value = '';
+                if (fields.pincode) {
+                    fields.pincode.readOnly = false;
+                    fields.pincode.placeholder = 'Pincode *';
+                    fields.pincode.classList.remove('bg-gray-100', 'cursor-not-allowed');
+                    fields.pincode.classList.add('bg-white');
+                }
+                if (fields.city) {
+                    fields.city.readOnly = true;
+                    fields.city.placeholder = 'City';
+                    fields.city.classList.add('bg-gray-50');
+                    fields.city.classList.remove('bg-white');
+                }
+                if (fields.state) {
+                    fields.state.readOnly = true;
+                    fields.state.classList.add('bg-gray-50');
+                    fields.state.classList.remove('bg-white');
+                }
+            }
+        });
+    }
+
+    // --- COUNTRY AUTOCOMPLETE (BookIntl) ---
+    const countryInput = fields.country;
+    const countryList  = document.getElementById('ac_country_autocomplete_results');
+    if (countryInput && countryList) {
+        let cTimer = null;
+        let cItems = [];
+        let cIdx = -1;
+        const closeCountryList = () => {
+            countryList.classList.add('hidden');
+            countryList.innerHTML = '';
+            cItems = [];
+            cIdx = -1;
+        };
+        const selectCountry = (item) => {
+            if (!item) return;
+            countryInput.value = item.country_name || '';
+            countryInput.dataset.countryId = item.country_id || '';
+            countryInput.dataset.countryCode = item.country_code || '';
+            closeCountryList();
+            applyCountryFieldRules(item);
+        };
+        countryList.addEventListener('mousedown', (e) => {
+            const li = e.target.closest('li[data-idx]');
+            if (!li) return;
+            e.preventDefault();
+            const idx = parseInt(li.getAttribute('data-idx'), 10);
+            if (!isNaN(idx) && cItems[idx]) selectCountry(cItems[idx]);
+        });
+        countryInput.addEventListener('input', () => {
+            const q = countryInput.value.trim();
+            clearTimeout(cTimer);
+            if (q.length < 2) { closeCountryList(); return; }
+            cTimer = setTimeout(async () => {
+                try {
+                    if (typeof callApi !== 'function') return;
+                    const res = await callApi(`/api/skart/countries?q=${encodeURIComponent(q)}`, {}, 'GET');
+                    cItems = Array.isArray(res?.data) ? res.data : [];
+                    cIdx = -1;
+                    if (!cItems.length) { closeCountryList(); return; }
+                    countryList.innerHTML = cItems.map((it, i) => `
+                        <li class="ac-contact-item" data-idx="${i}">
+                            <div class="ac-contact-text">
+                                <div class="ac-contact-name">${it.country_name || ''}</div>
+                                <div class="ac-contact-meta">
+                                    <span class="ac-contact-mobile">${it.country_code || ''}</span>
+                                    <span class="ac-contact-divider">&bull;</span>
+                                    <span>+${it.isd_code || ''}</span>
+                                    <span class="ac-contact-divider">&bull;</span>
+                                    <span>${it.region || ''}</span>
+                                </div>
+                            </div>
+                        </li>
+                    `).join('');
+                    countryList.classList.remove('hidden');
+                } catch (_) { closeCountryList(); }
+            }, 220);
+        });
+        countryInput.addEventListener('keydown', (e) => {
+            if (countryList.classList.contains('hidden') || !cItems.length) return;
+            const lis = countryList.querySelectorAll('li');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                cIdx = (cIdx + 1) % cItems.length;
+                lis.forEach((li, i) => li.classList.toggle('active', i === cIdx));
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                cIdx = cIdx <= 0 ? cItems.length - 1 : cIdx - 1;
+                lis.forEach((li, i) => li.classList.toggle('active', i === cIdx));
+            } else if (e.key === 'Enter' && cIdx >= 0) {
+                e.preventDefault();
+                selectCountry(cItems[cIdx]);
+            }
+        });
+        countryInput.addEventListener('blur', () => setTimeout(closeCountryList, 150));
+    }
+
+    // --- INTERNATIONAL ZIPCODE & CITY AUTOCOMPLETE (BookIntl) ---
+    function attachIntlPincodeAutocomplete(inputEl, listEl, buildParams) {
+        if (!inputEl || !listEl) return;
+        let tmr = null;
+        let rows = [];
+        let idx = -1;
+        const closeList = () => {
+            listEl.classList.add('hidden');
+            listEl.innerHTML = '';
+            rows = [];
+            idx = -1;
+        };
+        const selectRow = (row) => {
+            if (!row) return;
+            const pinAvail = Number(selectedCountryMeta?.pincode_avail ?? 1);
+            if (fields.city)      fields.city.value      = (row.city_area || '').toUpperCase();
+            if (fields.state)     fields.state.value     = row.state || '';
+            if (fields.stateCode) fields.stateCode.value = row.state_code || '';
+            if (fields.pincode && pinAvail === 1 && row.zipcode) {
+                fields.pincode.value = row.zipcode;
+            }
+            closeList();
+        };
+        listEl.addEventListener('mousedown', (e) => {
+            const li = e.target.closest('li[data-idx]');
+            if (!li) return;
+            e.preventDefault();
+            const i = parseInt(li.getAttribute('data-idx'), 10);
+            if (!isNaN(i) && rows[i]) selectRow(rows[i]);
+        });
+        inputEl.addEventListener('input', () => {
+            if (!isGlobalContactMode() || !selectedCountryMeta?.country_code) {
+                closeList();
+                return;
+            }
+            const q = inputEl.value.trim();
+            clearTimeout(tmr);
+            if (q.length < 2) { closeList(); return; }
+            tmr = setTimeout(async () => {
+                try {
+                    if (typeof callApi !== 'function') return;
+                    const qs = buildParams(selectedCountryMeta, q);
+                    const res = await callApi(`/api/skart/intl-pincode?${qs}`, {}, 'GET');
+                    rows = Array.isArray(res?.data) ? res.data : [];
+                    idx = -1;
+                    if (!rows.length) { closeList(); return; }
+                    listEl.innerHTML = rows.map((r, i) => `
+                        <li class="ac-contact-item" data-idx="${i}">
+                            <div class="ac-contact-text">
+                                <div class="ac-contact-name">${r.city_area || r.zipcode || ''}</div>
+                                <div class="ac-contact-meta">
+                                    <span class="ac-contact-mobile">${r.zipcode || ''}</span>
+                                    <span class="ac-contact-divider">&bull;</span>
+                                    <span>${r.state || ''}${r.state_code ? ` (${r.state_code})` : ''}</span>
+                                </div>
+                            </div>
+                        </li>
+                    `).join('');
+                    listEl.classList.remove('hidden');
+                } catch (_) { closeList(); }
+            }, 220);
+        });
+        inputEl.addEventListener('keydown', (e) => {
+            if (listEl.classList.contains('hidden') || !rows.length) return;
+            const lis = listEl.querySelectorAll('li');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                idx = (idx + 1) % rows.length;
+                lis.forEach((li, i) => li.classList.toggle('active', i === idx));
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                idx = idx <= 0 ? rows.length - 1 : idx - 1;
+                lis.forEach((li, i) => li.classList.toggle('active', i === idx));
+            } else if (e.key === 'Enter' && idx >= 0) {
+                e.preventDefault();
+                selectRow(rows[idx]);
+            }
+        });
+        inputEl.addEventListener('blur', () => setTimeout(closeList, 150));
+    }
+
+    attachIntlPincodeAutocomplete(
+        fields.pincode,
+        document.getElementById('ac_pincode_autocomplete_results'),
+        (meta, q) => `country_code=${encodeURIComponent(meta.country_code)}&zipcode=${encodeURIComponent(q)}`
+    );
+    attachIntlPincodeAutocomplete(
+        fields.city,
+        document.getElementById('ac_city_autocomplete_results'),
+        (meta, q) => {
+            const pinAvail = Number(meta.pincode_avail ?? 1);
+            const zipParam = pinAvail === 0 ? '&zipcode=0000' : '';
+            return `country_code=${encodeURIComponent(meta.country_code)}${zipParam}&city=${encodeURIComponent(q)}`;
+        }
+    );
 }
 

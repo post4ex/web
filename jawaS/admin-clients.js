@@ -47,21 +47,31 @@ const AdminClients = (() => {
         CN_INTL: '10',
         CN_INTL_STICKER: '0',
         COD_MIN_CHARGE: '150',
-        TOPAY_CHARGES: '75',
+        TOPAY_MIN_CHARGE: '75',
         FOV_MIN_CHARGE: '50',
-        COD_SLABS: '[[25000,150],[50000,200],[100000,250],[250000,500],[500000,1000],[750000,1500],[1000000,2000],[null,2500]]',
-        FOV_OWNER_SLABS: '[{"upto":50000,"pct":0.002,"min":25},{"above":50000,"pct":0.001}]',
-        FOV_CARRIER_SLABS: '[{"upto":100000,"pct":0.02,"min":50},{"upto":500000,"pct":0.001},{"above":500000,"pct":0.001,"policy_required":true}]',
+        FOV_MIN_OWNER: '25',
+        FOV_MIN_CARRIER: '50',
+        FOV_PCT_OWNER: '0.002',
+        FOV_PCT_CARRIER: '0.02',
+        PACKING_MIN_CHARGE: '50',
+        PACKING_PER_KG: '2',
+        HEAVY_PIECE_MODE: 'PER_KG',
+        HEAVY_PIECE_ABOVE_WT: '30',
+        HEAVY_PIECE_MULTIPLIER: '1.5',
+        HEAVY_PIECE_CHARGE: '5',
+        APPOINTMENT_FEE: '500',
+        PICKUP_CHARGE: '150',
+        RTO_CHARGE: '100',
+        REATTEMPT_CHARGE: '100',
+        DEMURRAGE_PER_DAY: '50',
+        GREEN_TAX: '100',
+        COLD_CHAIN_CHG: '250',
         SUBSCRIPTION_TYPE: 'BASIC',
         MAX_USERS_ALLOWED: '5',
         MAX_LOGINS_PER_USER: '3',
-        VOL_DIVISORS: '{"STD":5000,"SURFACE":5000,"AIR":5000,"PRO":5000}',
-        VOL_DIVISORS_NORTH: '{"STD":5000,"SURFACE":5000,"AIR":5000,"PRO":5000}',
-        HEAVY_PIECE_HANDLING: '{"gt_kg":30,"per_kg":5,"gt_kg_double":100,"gt_cm_double":100,"multiplier":2}',
-        SOFTWARE_SLABS: '[[10000,300],[20000,600],[30000,900],[40000,1200],[50000,1500],[100000,1800],[200000,2100],[500000,2400],[null,3000]]',
-        ODA_CHARGES: '{"mode":"actual"}',
-        EXTRA_SURCHARGES: '{"delivery_dox":3,"delivery_per_kg":3,"applicable":["appointment_fee","floor_hike","mathadi","oda","dg_penalty"]}',
-        LIABILITY_RULES: '{"dox_mult":10,"nondox_mult":5}',
+        SOFTWARE_MIN_CHARGE: '300',
+        SOFTWARE_PCT: '1.5',
+        SOFTWARE_MAX_CHARGE: '3000',
     };
 
     function _fillDefaultB2bFields() {
@@ -71,7 +81,19 @@ const AdminClients = (() => {
             const el = form.querySelector(`[name="${name}"]`);
             if (el) el.value = val;
         });
-        _msg('Default B2B commercial & policy fields (max values) filled.', 'success');
+        const defaultVol = {};
+        _getModesForVol().forEach(m => {
+            const shortKey = String(m.SHORT || m.MODE || '').trim().toUpperCase();
+            if (!shortKey) return;
+            const baseVol = Number(m.VOL_INGR) || 5000;
+            defaultVol[shortKey] = {
+                mode: String(m.MODE || shortKey).trim(),
+                extender: baseVol,
+                north: baseVol,
+            };
+        });
+        _renderVolModesEditor(defaultVol);
+        _msg('Default B2B commercial, surcharge & mode volumetric fields filled.', 'success');
     }
 
     // Max-depth + 10% default rate chart for AGENT / SUPER / SUPPLIER (from Airways/JetLine/Maruti/Trackon)
@@ -562,63 +584,126 @@ const AdminClients = (() => {
                                         <span class="text-xs text-purple-600 font-medium bg-purple-50 px-2 py-0.5 rounded">Tariff Add-Ons</span>
                                     </div>
                                 </div>
-                                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Fuel Charge %</label>
-                                        <input type="number" step="any" min="0" name="FUEL_CHARGES" class="form-input" placeholder="e.g., 10">
+                                <!-- 5A: Core Surcharges & FOV -->
+                                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+                                    <div class="text-xs font-bold text-purple-800 uppercase tracking-wider border-b border-slate-200 pb-1">5A. Core Surcharges &amp; Insurance (FOV)</div>
+                                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Fuel Charge %</label>
+                                            <input type="number" step="any" min="0" name="FUEL_CHARGES" class="form-input" placeholder="e.g., 10">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Dev. Charge %</label>
+                                            <input type="number" step="any" min="0" name="DEV_CHARGES" class="form-input" placeholder="e.g., 5">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">AWB / Docket (₹)</label>
+                                            <input type="number" step="any" min="0" name="AWB_CHARGES" class="form-input" placeholder="e.g., 0">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Packing Charge (₹)</label>
+                                            <input type="number" step="any" min="0" name="PACKING_CHARGES" class="form-input" placeholder="e.g., 0">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Clearing Charge (₹)</label>
+                                            <input type="number" step="any" min="0" name="CLEARING_CHG" class="form-input" placeholder="e.g., 50">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Weight Change (Kg)</label>
+                                            <input type="number" step="any" name="WEIGHT_CHANGE" class="form-input" placeholder="e.g., 2">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">E-Way Charge (₹)</label>
+                                            <input type="number" step="any" min="0" name="EWAY_IF" class="form-input" placeholder="e.g., 10">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">% FOV (Insurance)</label>
+                                            <input type="number" step="any" min="0" name="PCT_FOV_IF" class="form-input" placeholder="e.g., 0.02">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV Min (₹)</label>
+                                            <input type="number" step="any" min="0" name="FOV_MIN_CHARGE" class="form-input font-mono">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV Min Owner (₹)</label>
+                                            <input type="number" step="any" min="0" name="FOV_MIN_OWNER" class="form-input font-mono" placeholder="e.g., 25">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV Min Carrier (₹)</label>
+                                            <input type="number" step="any" min="0" name="FOV_MIN_CARRIER" class="form-input font-mono" placeholder="e.g., 50">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV % Owner</label>
+                                            <input type="number" step="any" min="0" name="FOV_PCT_OWNER" class="form-input font-mono" placeholder="e.g., 0.002">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV % Carrier</label>
+                                            <input type="number" step="any" min="0" name="FOV_PCT_CARRIER" class="form-input font-mono" placeholder="e.g., 0.02">
+                                        </div>
                                     </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Dev. Charge %</label>
-                                        <input type="number" step="any" min="0" name="DEV_CHARGES" class="form-input" placeholder="e.g., 5">
+                                </div>
+
+                                <!-- 5B: CN & Sticker Charges -->
+                                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+                                    <div class="text-xs font-bold text-indigo-800 uppercase tracking-wider border-b border-slate-200 pb-1">5B. CN (Consignment Note) &amp; Sticker Charges</div>
+                                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN STD (₹)</label><input type="number" step="any" min="0" name="CN_STD" class="form-input font-mono"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN STD Sticker (₹)</label><input type="number" step="any" min="0" name="CN_STD_STICKER" class="form-input font-mono"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRAX (₹)</label><input type="number" step="any" min="0" name="CN_PRAX" class="form-input font-mono"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRAX Sticker (₹)</label><input type="number" step="any" min="0" name="CN_PRAX_STICKER" class="form-input font-mono"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN VAS (₹)</label><input type="number" step="any" min="0" name="CN_VAS" class="form-input font-mono"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN VAS Sticker (₹)</label><input type="number" step="any" min="0" name="CN_VAS_STICKER" class="form-input font-mono"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRO (₹)</label><input type="number" step="any" min="0" name="CN_PRO" class="form-input font-mono"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRO Sticker (₹)</label><input type="number" step="any" min="0" name="CN_PRO_STICKER" class="form-input font-mono"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN INTL (₹)</label><input type="number" step="any" min="0" name="CN_INTL" class="form-input font-mono"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN INTL Sticker (₹)</label><input type="number" step="any" min="0" name="CN_INTL_STICKER" class="form-input font-mono"></div>
                                     </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">AWB / Docket Charge (₹)</label>
-                                        <input type="number" step="any" min="0" name="AWB_CHARGES" class="form-input" placeholder="e.g., 0">
+                                </div>
+
+                                <!-- 5C: To-Pay & COD Surcharges -->
+                                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+                                    <div class="text-xs font-bold text-emerald-800 uppercase tracking-wider border-b border-slate-200 pb-1">5C. To-Pay &amp; COD Surcharges</div>
+                                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">% TO-PAY</label><input type="number" step="any" min="0" name="PCT_TOPAY_IF" class="form-input" placeholder="e.g., 0.3"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">To-Pay Min (₹)</label><input type="number" step="any" min="0" name="TOPAY_MIN_CHARGE" class="form-input font-mono" placeholder="e.g., 100"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">% COD</label><input type="number" step="any" min="0" name="PCT_COD_IF" class="form-input" placeholder="e.g., 0.3"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">COD Min (₹)</label><input type="number" step="any" min="0" name="COD_MIN_CHARGE" class="form-input font-mono"></div>
                                     </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Packing Charge (₹)</label>
-                                        <input type="number" step="any" min="0" name="PACKING_CHARGES" class="form-input" placeholder="e.g., 0">
+                                </div>
+
+                                <!-- 5D: Packing, Handling & Special Delivery Charges -->
+                                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+                                    <div class="text-xs font-bold text-yellow-800 uppercase tracking-wider border-b border-slate-200 pb-1">5D. Packing, Handling &amp; Special Delivery Charges</div>
+                                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Packing Charge Min (₹)</label><input type="number" step="any" min="0" name="PACKING_MIN_CHARGE" class="form-input font-mono" placeholder="e.g., 50"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Packing Per Kg (₹)</label><input type="number" step="any" min="0" name="PACKING_PER_KG" class="form-input font-mono" placeholder="e.g., 2"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Appointment Fee (₹)</label><input type="number" step="any" min="0" name="APPOINTMENT_FEE" class="form-input font-mono" placeholder="e.g., 250"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Pickup Charge (₹)</label><input type="number" step="any" min="0" name="PICKUP_CHARGE" class="form-input font-mono" placeholder="e.g., 0"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">RTO Charge %</label><input type="number" step="any" min="0" name="RTO_CHARGE" class="form-input font-mono" placeholder="e.g., 100"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Re-Attempt Fee (₹)</label><input type="number" step="any" min="0" name="REATTEMPT_CHARGE" class="form-input font-mono" placeholder="e.g., 100"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Demurrage (₹/Day)</label><input type="number" step="any" min="0" name="DEMURRAGE_PER_DAY" class="form-input font-mono" placeholder="e.g., 50"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Green Tax / NGT (₹)</label><input type="number" step="any" min="0" name="GREEN_TAX" class="form-input font-mono" placeholder="e.g., 50"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Cold-Chain / Pharma (₹)</label><input type="number" step="any" min="0" name="COLD_CHAIN_CHG" class="form-input font-mono" placeholder="e.g., 0"></div>
                                     </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Clearing Charge (₹)</label>
-                                        <input type="number" step="any" min="0" name="CLEARING_CHG" class="form-input" placeholder="e.g., 50">
+                                </div>
+
+                                <!-- 5E: Heavy Piece Handling -->
+                                <div class="p-3 bg-orange-50/60 rounded-lg border border-orange-200 space-y-3">
+                                    <div class="text-xs font-bold text-orange-900 uppercase tracking-wider border-b border-orange-200 pb-1">5E. Heavy Piece Handling</div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">How to Treat Heavy Piece</label>
+                                            <select name="HEAVY_PIECE_MODE" class="form-input text-xs">
+                                                <option value="NONE">Disabled / No Extra</option>
+                                                <option value="PER_KG">Per Kg Charge (₹/Kg)</option>
+                                                <option value="MULTIPLIER">Multiplier (e.g. 1.5x, 2x)</option>
+                                                <option value="FLAT">Flat Per Piece / Order (₹)</option>
+                                            </select>
+                                        </div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Above Weight (Kg)</label><input type="number" step="any" min="0" name="HEAVY_PIECE_ABOVE_WT" class="form-input font-mono" placeholder="e.g., 30"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Multiplier (e.g. 1.5, 2)</label><input type="number" step="any" min="0" name="HEAVY_PIECE_MULTIPLIER" class="form-input font-mono" placeholder="e.g., 1.5"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Per Kg / Flat Charge (₹)</label><input type="number" step="any" min="0" name="HEAVY_PIECE_CHARGE" class="form-input font-mono" placeholder="e.g., 5"></div>
                                     </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Weight Change (Kg)</label>
-                                        <input type="number" step="any" name="WEIGHT_CHANGE" class="form-input" placeholder="e.g., 2">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">E-Way Charge (₹)</label>
-                                        <input type="number" step="any" min="0" name="EWAY_IF" class="form-input" placeholder="e.g., 10">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">% TO-PAY</label>
-                                        <input type="number" step="any" min="0" name="PCT_TOPAY_IF" class="form-input" placeholder="e.g., 0.3">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">% COD</label>
-                                        <input type="number" step="any" min="0" name="PCT_COD_IF" class="form-input" placeholder="e.g., 0.3">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">% FOV (Insurance)</label>
-                                        <input type="number" step="any" min="0" name="PCT_FOV_IF" class="form-input" placeholder="e.g., 0.02">
-                                    </div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN STD (₹)</label><input type="number" step="any" min="0" name="CN_STD" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN STD Sticker (₹)</label><input type="number" step="any" min="0" name="CN_STD_STICKER" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRAX (₹)</label><input type="number" step="any" min="0" name="CN_PRAX" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRAX Sticker (₹)</label><input type="number" step="any" min="0" name="CN_PRAX_STICKER" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN VAS (₹)</label><input type="number" step="any" min="0" name="CN_VAS" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN VAS Sticker (₹)</label><input type="number" step="any" min="0" name="CN_VAS_STICKER" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRO (₹)</label><input type="number" step="any" min="0" name="CN_PRO" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN PRO Sticker (₹)</label><input type="number" step="any" min="0" name="CN_PRO_STICKER" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN INTL (₹)</label><input type="number" step="any" min="0" name="CN_INTL" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">CN INTL Sticker (₹)</label><input type="number" step="any" min="0" name="CN_INTL_STICKER" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">COD Min (₹)</label><input type="number" step="any" min="0" name="COD_MIN_CHARGE" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">To-Pay Flat (₹)</label><input type="number" step="any" min="0" name="TOPAY_CHARGES" class="form-input font-mono"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV Min (₹)</label><input type="number" step="any" min="0" name="FOV_MIN_CHARGE" class="form-input font-mono"></div>
-                                    <div class="col-span-2"><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">COD Slabs (JSON)</label><input type="text" name="COD_SLABS" class="form-input font-mono text-xs" placeholder='[[25000,150],[50000,200]]'></div>
-                                    <div class="col-span-2"><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV Owner Slabs (JSON)</label><input type="text" name="FOV_OWNER_SLABS" class="form-input font-mono text-xs"></div>
-                                    <div class="col-span-2"><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">FOV Carrier Slabs (JSON)</label><input type="text" name="FOV_CARRIER_SLABS" class="form-input font-mono text-xs"></div>
                                 </div>
                                 <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-purple-50">
                                     <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="5">
@@ -671,18 +756,36 @@ const AdminClients = (() => {
                                 <div class="flex items-center justify-between border-b border-teal-50 pb-2">
                                     <div class="flex items-center gap-2">
                                         <span class="w-6 h-6 rounded-full bg-teal-600 text-white text-xs font-bold flex items-center justify-center">7</span>
-                                        <h3 class="text-sm font-bold text-gray-900 tracking-wide uppercase">Section 7: Volumetric, Slabs &amp; Policy Rules (JSON)</h3>
+                                        <h3 class="text-sm font-bold text-gray-900 tracking-wide uppercase">Section 7: Mode Volumetric &amp; Software Rules</h3>
                                     </div>
                                     <span class="text-xs text-teal-600 font-medium bg-teal-50 px-2 py-0.5 rounded">Advanced Rules</span>
                                 </div>
-                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Volumetric Divisors (All Modes)</label><input type="text" name="VOL_DIVISORS" class="form-input font-mono text-xs" placeholder='{"STD":5000,"SURFACE":5000,"AIR":6000,"PRO":5000}'></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Volumetric Divisors (North Override)</label><input type="text" name="VOL_DIVISORS_NORTH" class="form-input font-mono text-xs" placeholder='{"STD":6000,"SURFACE":6000,"AIR":6000}'></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Heavy Piece Handling</label><input type="text" name="HEAVY_PIECE_HANDLING" class="form-input font-mono text-xs" placeholder='{"gt_kg":30,"per_kg":5}'></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Software Slabs</label><input type="text" name="SOFTWARE_SLABS" class="form-input font-mono text-xs"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">ODA Charges</label><input type="text" name="ODA_CHARGES" class="form-input font-mono text-xs"></div>
-                                    <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Extra Surcharges</label><input type="text" name="EXTRA_SURCHARGES" class="form-input font-mono text-xs"></div>
-                                    <div class="md:col-span-2"><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Liability Rules</label><input type="text" name="LIABILITY_RULES" class="form-input font-mono text-xs"></div>
+                                <div class="space-y-4">
+                                    <input type="hidden" name="VOL_DIVISORS" id="clientsVolDivisorsInput" value="{}">
+                                    <div class="border border-teal-100 rounded-lg overflow-hidden">
+                                        <div class="bg-teal-50/70 px-3 py-2 border-b border-teal-100 flex items-center justify-between">
+                                            <span class="text-xs font-bold text-teal-900 uppercase tracking-wider">Mode Volumetric Resolver (Extender &amp; North Volume)</span>
+                                            <span class="text-[11px] text-teal-700">Auto-saved per mode</span>
+                                        </div>
+                                        <div class="overflow-x-auto">
+                                            <table class="w-full text-xs">
+                                                <thead class="bg-gray-50 text-gray-600 uppercase" style="font-size:10px;">
+                                                    <tr>
+                                                        <th class="px-3 py-2 text-left">Mode</th>
+                                                        <th class="px-3 py-2 text-center">Base Vol</th>
+                                                        <th class="px-3 py-2 text-left">Extender Volume</th>
+                                                        <th class="px-3 py-2 text-left">North Volume</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="clientsVolModesBody" class="divide-y divide-gray-100 bg-white"></tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Software Charge Min (₹)</label><input type="number" step="any" min="0" name="SOFTWARE_MIN_CHARGE" class="form-input font-mono" placeholder="e.g., 300"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Software Charge %</label><input type="number" step="any" min="0" name="SOFTWARE_PCT" class="form-input font-mono" placeholder="e.g., 1.5"></div>
+                                        <div><label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">Software Charge Max (₹)</label><input type="number" step="any" min="0" name="SOFTWARE_MAX_CHARGE" class="form-input font-mono" placeholder="e.g., 3000"></div>
+                                    </div>
                                 </div>
                                 <div class="clients-section-footer hidden flex justify-end pt-2 border-t border-teal-50">
                                     <button type="button" class="clients-section-update-btn btn btn-sm px-4 py-1.5 flex items-center gap-2 disabled:opacity-45" data-section="7">
@@ -1407,8 +1510,10 @@ const AdminClients = (() => {
                         <div><span class="block text-xs font-semibold text-gray-500">CN VAS / Sticker</span><span class="text-xs font-mono text-gray-800">₹${c.CN_VAS ?? '—'} / ₹${c.CN_VAS_STICKER ?? '—'}</span></div>
                         <div><span class="block text-xs font-semibold text-gray-500">CN PRO / Sticker</span><span class="text-xs font-mono text-gray-800">₹${c.CN_PRO ?? '—'} / ₹${c.CN_PRO_STICKER ?? '—'}</span></div>
                         <div><span class="block text-xs font-semibold text-gray-500">CN INTL / Sticker</span><span class="text-xs font-mono text-gray-800">₹${c.CN_INTL ?? '—'} / ₹${c.CN_INTL_STICKER ?? '—'}</span></div>
-                        <div><span class="block text-xs font-semibold text-gray-500">COD Min / To-Pay / FOV Min</span><span class="text-xs font-mono text-gray-800">₹${c.COD_MIN_CHARGE ?? '—'} / ₹${c.TOPAY_CHARGES ?? '—'} / ₹${c.FOV_MIN_CHARGE ?? '—'}</span></div>
-                        <div class="col-span-2 md:col-span-4"><span class="block text-xs font-semibold text-gray-500">Volumetric / Slabs / Rules</span><span class="text-xs font-mono text-gray-700 break-all">${[c.VOL_DIVISORS && `Vol:${c.VOL_DIVISORS}`, c.VOL_DIVISORS_NORTH && `VolN:${c.VOL_DIVISORS_NORTH}`, c.COD_SLABS && `COD:${c.COD_SLABS}`, c.HEAVY_PIECE_HANDLING && `Heavy:${c.HEAVY_PIECE_HANDLING}`, c.SOFTWARE_SLABS && `SW:${c.SOFTWARE_SLABS}`, c.ODA_CHARGES && `ODA:${c.ODA_CHARGES}`, c.EXTRA_SURCHARGES && `Extra:${c.EXTRA_SURCHARGES}`, c.LIABILITY_RULES && `Liab:${c.LIABILITY_RULES}`].filter(Boolean).join(' | ') || '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">COD Min / To-Pay Min / FOV Min</span><span class="text-xs font-mono text-gray-800">₹${c.COD_MIN_CHARGE ?? '—'} / ₹${c.TOPAY_MIN_CHARGE ?? '—'} / ₹${c.FOV_MIN_CHARGE ?? '—'}</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">Packing Min / Per Kg</span><span class="text-xs font-mono text-gray-800">₹${c.PACKING_MIN_CHARGE ?? '—'} / ₹${c.PACKING_PER_KG ?? '—'}/kg</span></div>
+                        <div><span class="block text-xs font-semibold text-gray-500">Heavy Piece (5E)</span><span class="text-xs font-mono text-gray-800">${c.HEAVY_PIECE_MODE || 'NONE'} | &gt;${c.HEAVY_PIECE_ABOVE_WT ?? 0}kg | ${c.HEAVY_PIECE_MODE === 'MULTIPLIER' ? `${c.HEAVY_PIECE_MULTIPLIER ?? 1}x` : `₹${c.HEAVY_PIECE_CHARGE ?? 0}`}</span></div>
+                        <div class="col-span-2 md:col-span-4"><span class="block text-xs font-semibold text-gray-500">Mode Volumetric &amp; Software Rules</span><div class="mt-1 space-y-1.5 text-xs text-gray-700">${_formatVolDivisorsView(c.VOL_DIVISORS)}${(c.SOFTWARE_MIN_CHARGE || c.SOFTWARE_PCT || c.SOFTWARE_MAX_CHARGE) ? `<div class="font-mono text-gray-700">Software Charge: Min ₹${c.SOFTWARE_MIN_CHARGE ?? 0} | ${c.SOFTWARE_PCT ?? 0}% | Max ₹${c.SOFTWARE_MAX_CHARGE ?? 0}</div>` : (!c.VOL_DIVISORS || c.VOL_DIVISORS === '{}') ? '—' : ''}</div></div>
                     </div>
                 </div>
 
@@ -1536,6 +1641,7 @@ const AdminClients = (() => {
         const ratesTab = document.getElementById('clientsTabRates');
         ratesTab.disabled = false;
         document.getElementById('clientsRateCode').textContent = _currentCode;
+        _renderVolModesEditor(c.VOL_DIVISORS);
         _switchTab('details');
     }
 
@@ -1597,6 +1703,7 @@ const AdminClients = (() => {
         ratesTab.disabled = true;
         _switchTab('details');
         _resetWpGroupUI();
+        _renderVolModesEditor('{}');
         AdminPage.showDetail(true);
         AdminPage.showDetailPane();
     }
@@ -1656,13 +1763,114 @@ const AdminClients = (() => {
         2: ['MOBILE_NUMBER', 'EMAIL', 'B2B_ADDRESS', 'B2B_LANDMARK', 'B2B_PINCODE', 'B2B_CITY', 'B2B_STATE', 'CODE_STATE', 'WP_ALERTS', 'WP_GROUP'],
         3: ['GST_CODE', 'GSTIN', 'PAN', 'AADHAAR', 'GST_INC'],
         4: ['CREDIT_LIMIT', 'CROSS_LIMIT', 'BILL_CYCLE', 'UNPAID_BILL_LIMIT', 'CREDIT_DAYS', 'LATE_INTEREST_PCT', 'CHEQUE_BOUNCE_CHARGE'],
-        5: ['FUEL_CHARGES', 'DEV_CHARGES', 'AWB_CHARGES', 'PACKING_CHARGES', 'CLEARING_CHG', 'WEIGHT_CHANGE', 'EWAY_IF', 'PCT_TOPAY_IF', 'PCT_COD_IF', 'PCT_FOV_IF', 'CN_STD', 'CN_STD_STICKER', 'CN_PRAX', 'CN_PRAX_STICKER', 'CN_VAS', 'CN_VAS_STICKER', 'CN_PRO', 'CN_PRO_STICKER', 'CN_INTL', 'CN_INTL_STICKER', 'COD_MIN_CHARGE', 'COD_SLABS', 'TOPAY_CHARGES', 'FOV_MIN_CHARGE', 'FOV_OWNER_SLABS', 'FOV_CARRIER_SLABS'],
+        5: ['FUEL_CHARGES', 'DEV_CHARGES', 'AWB_CHARGES', 'PACKING_CHARGES', 'CLEARING_CHG', 'WEIGHT_CHANGE', 'EWAY_IF', 'PCT_TOPAY_IF', 'TOPAY_MIN_CHARGE', 'PCT_COD_IF', 'PCT_FOV_IF', 'CN_STD', 'CN_STD_STICKER', 'CN_PRAX', 'CN_PRAX_STICKER', 'CN_VAS', 'CN_VAS_STICKER', 'CN_PRO', 'CN_PRO_STICKER', 'CN_INTL', 'CN_INTL_STICKER', 'COD_MIN_CHARGE', 'FOV_MIN_CHARGE', 'FOV_MIN_OWNER', 'FOV_MIN_CARRIER', 'FOV_PCT_OWNER', 'FOV_PCT_CARRIER', 'PACKING_MIN_CHARGE', 'PACKING_PER_KG', 'HEAVY_PIECE_MODE', 'HEAVY_PIECE_ABOVE_WT', 'HEAVY_PIECE_MULTIPLIER', 'HEAVY_PIECE_CHARGE', 'APPOINTMENT_FEE', 'PICKUP_CHARGE', 'RTO_CHARGE', 'REATTEMPT_CHARGE', 'DEMURRAGE_PER_DAY', 'GREEN_TAX', 'COLD_CHAIN_CHG'],
         6: ['SUBSCRIPTION_TYPE', 'MAX_USERS_ALLOWED', 'MAX_LOGINS_PER_USER'],
-        7: ['VOL_DIVISORS', 'VOL_DIVISORS_NORTH', 'HEAVY_PIECE_HANDLING', 'SOFTWARE_SLABS', 'ODA_CHARGES', 'EXTRA_SURCHARGES', 'LIABILITY_RULES'],
+        7: ['VOL_DIVISORS', 'SOFTWARE_MIN_CHARGE', 'SOFTWARE_PCT', 'SOFTWARE_MAX_CHARGE'],
         8: ['CRM_NAME', 'CRM_MOBILE', 'CSD_NAME', 'CSD_MOBILE', 'ACCOUNTS_NAME', 'ACCOUNTS_MOBILE', 'AREA_MANAGER_NAME', 'AREA_MANAGER_MOBILE', 'OPS_MOBILE', 'AREA_GROUPS'],
     };
 
+    function _getModesForVol() {
+        if (_allModes && _allModes.length) {
+            return [..._allModes].sort((a, b) => String(a.MODE || '').localeCompare(String(b.MODE || '')));
+        }
+        return [
+            { SHORT: 'E', MODE: 'EXPRESS', VOL_INGR: 5000 },
+            { SHORT: 'P', MODE: 'PREMIUM', VOL_INGR: 5000 },
+            { SHORT: 'A', MODE: 'AIRLINE', VOL_INGR: 5000 },
+            { SHORT: 'S', MODE: 'SURFACE', VOL_INGR: 4750 },
+        ];
+    }
+
+    function _parseVolDivisors(raw) {
+        let obj = {};
+        if (raw && typeof raw === 'object') {
+            obj = raw;
+        } else if (typeof raw === 'string' && raw.trim()) {
+            try { obj = JSON.parse(raw); } catch { obj = {}; }
+        }
+        const out = {};
+        Object.entries(obj || {}).forEach(([k, v]) => {
+            const key = String(k || '').trim().toUpperCase();
+            if (!key) return;
+            if (v && typeof v === 'object') {
+                out[key] = {
+                    mode: v.mode || '',
+                    extender: v.extender !== undefined && v.extender !== '' ? Number(v.extender) : '',
+                    north: v.north !== undefined && v.north !== '' ? Number(v.north) : '',
+                };
+            } else if (v !== '' && v != null && !isNaN(Number(v))) {
+                out[key] = { mode: '', extender: Number(v), north: Number(v) };
+            }
+        });
+        return out;
+    }
+
+    function _syncVolDivisorsHidden() {
+        const tbody = document.getElementById('clientsVolModesBody');
+        const hidden = document.getElementById('clientsVolDivisorsInput');
+        if (!tbody || !hidden) return '{}';
+        const result = {};
+        tbody.querySelectorAll('tr[data-vol-short]').forEach(tr => {
+            const shortKey = tr.dataset.volShort;
+            const modeName = tr.dataset.volMode || '';
+            const extVal = tr.querySelector('[data-vol-field="extender"]')?.value?.trim();
+            const nthVal = tr.querySelector('[data-vol-field="north"]')?.value?.trim();
+            if (extVal || nthVal) {
+                result[shortKey] = {
+                    mode: modeName,
+                    extender: extVal ? Number(extVal) : '',
+                    north: nthVal ? Number(nthVal) : '',
+                };
+            }
+        });
+        const jsonStr = JSON.stringify(result);
+        hidden.value = jsonStr;
+        return jsonStr;
+    }
+
+    function _renderVolModesEditor(rawVol) {
+        const tbody = document.getElementById('clientsVolModesBody');
+        if (!tbody) return;
+        const parsed = _parseVolDivisors(rawVol);
+        const modes = _getModesForVol();
+        tbody.innerHTML = modes.map(m => {
+            const shortKey = String(m.SHORT || m.MODE || '').trim().toUpperCase();
+            const modeName = String(m.MODE || shortKey).trim();
+            const baseVol = m.VOL_INGR || 5000;
+            const entry = parsed[shortKey] || parsed[modeName.toUpperCase()] || {};
+            const extVal = entry.extender !== undefined && entry.extender !== '' ? entry.extender : '';
+            const nthVal = entry.north !== undefined && entry.north !== '' ? entry.north : '';
+            return `
+                <tr data-vol-short="${shortKey}" data-vol-mode="${modeName}">
+                    <td class="px-3 py-1.5 font-semibold text-gray-800">${modeName} <span class="text-gray-400 font-mono">(${shortKey})</span></td>
+                    <td class="px-3 py-1.5 text-center font-mono text-gray-500">${baseVol}</td>
+                    <td class="px-3 py-1.5"><input type="number" min="1" step="1" data-vol-field="extender" value="${extVal}" placeholder="${baseVol}" class="form-input font-mono text-xs py-1 px-2 w-full"></td>
+                    <td class="px-3 py-1.5"><input type="number" min="1" step="1" data-vol-field="north" value="${nthVal}" placeholder="${baseVol}" class="form-input font-mono text-xs py-1 px-2 w-full"></td>
+                </tr>
+            `;
+        }).join('');
+        tbody.querySelectorAll('input').forEach(inp => {
+            inp.addEventListener('input', _syncVolDivisorsHidden);
+        });
+        _syncVolDivisorsHidden();
+    }
+
+    function _formatVolDivisorsView(rawVol) {
+        const parsed = _parseVolDivisors(rawVol);
+        const entries = Object.entries(parsed).filter(([, v]) => v.extender !== '' || v.north !== '');
+        if (!entries.length) return '';
+        const modeMap = new Map(_getModesForVol().map(m => [String(m.SHORT || '').toUpperCase(), m.MODE]));
+        const chips = entries.map(([k, v]) => {
+            const label = v.mode || modeMap.get(k) || k;
+            const ext = v.extender !== '' ? v.extender : 'Default';
+            const nth = v.north !== '' ? v.north : 'Default';
+            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 border border-teal-200 text-teal-900 font-medium">${label} (${k}): <b class="font-mono">Ext ${ext}</b> / <b class="font-mono">North ${nth}</b></span>`;
+        }).join(' ');
+        return `<div class="flex flex-wrap gap-1.5">${chips}</div>`;
+    }
+
     function _collectFormData(form) {
+        _syncVolDivisorsHidden();
         ['CODE', 'BRANCH', 'GSTIN', 'PAN', 'CODE_STATE', 'B2B2C_CODE', 'PRODUCT', 'RESP_MIN_WT', '20_DAYS_LIMIT'].forEach(n => {
             const el = form.querySelector(`[name="${n}"]`);
             if (el && el.value) el.value = el.value.trim().toUpperCase();

@@ -473,7 +473,7 @@ function renderRecentOrders(orders, shipmentsMap, b2b2cMap, modesMap) {
     const subs = [sub1, sub2, sub3].filter(Boolean);
 
     return `
-      <div onclick="window.location.href='orders.html'" class="rn-list-item">
+      <div onclick="window.location.href='booking.html'" class="rn-list-item">
         <div class="rn-list-body">
           <div class="rn-list-title">${consignee}</div>
           ${subs.map((line, i) => `
