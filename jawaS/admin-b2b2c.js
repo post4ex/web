@@ -969,6 +969,10 @@ const AdminB2B2C = (() => {
             } else {
                 const data = {};
                 new FormData(ui.form).forEach((v, k) => { data[k] = v; });
+                if (!String(data.CODE || '').trim() || !String(data.BRANCH || '').trim()) {
+                    _showMsg('Please select a valid Parent Client and Branch before saving.', 'error');
+                    return;
+                }
                 data.MOBILE = _joinMobile();
                 const gEl = document.getElementById('b2b2cGlobal');
                 const cEl = document.getElementById('b2b2cCountry');
