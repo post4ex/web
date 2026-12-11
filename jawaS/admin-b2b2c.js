@@ -1208,13 +1208,13 @@ const AdminB2B2C = (() => {
 
         attachAdminAc(
             cInput, cResEl, 2,
-            (q) => `/api/skart/countries?q=${encodeURIComponent(q)}`,
+            (q) => `/api/intl/countries?q=${encodeURIComponent(q)}`,
             (r) => `<div class="font-semibold text-gray-800">${r.country_name || ''}</div><div class="text-gray-500">${r.country_code || ''} &bull; +${r.isd_code || ''} &bull; ${r.region || ''}</div>`,
             (r) => { cInput.value = r.country_name || ''; applyAdminCountryRules(r); }
         );
         attachAdminAc(
             ui.pincodeInput, pinResEl, 2,
-            (q) => isGlobalActive() && _selectedCountryMeta?.country_code ? `/api/skart/intl-pincode?country_code=${encodeURIComponent(_selectedCountryMeta.country_code)}&zipcode=${encodeURIComponent(q)}` : null,
+            (q) => isGlobalActive() && _selectedCountryMeta?.country_code ? `/api/intl/pincode?country_code=${encodeURIComponent(_selectedCountryMeta.country_code)}&zipcode=${encodeURIComponent(q)}` : null,
             (r) => `<div class="font-semibold text-gray-800">${r.city_area || r.zipcode || ''}</div><div class="text-gray-500">${r.zipcode || ''} &bull; ${r.state || ''}</div>`,
             (r) => {
                 if (ui.cityInput) ui.cityInput.value = (r.city_area || '').toUpperCase();
@@ -1229,7 +1229,7 @@ const AdminB2B2C = (() => {
             (q) => {
                 if (!isGlobalActive() || !_selectedCountryMeta?.country_code) return null;
                 const zipParam = Number(_selectedCountryMeta.pincode_avail ?? 1) === 0 ? '&zipcode=0000' : '';
-                return `/api/skart/intl-pincode?country_code=${encodeURIComponent(_selectedCountryMeta.country_code)}${zipParam}&city=${encodeURIComponent(q)}`;
+                return `/api/intl/pincode?country_code=${encodeURIComponent(_selectedCountryMeta.country_code)}${zipParam}&city=${encodeURIComponent(q)}`;
             },
             (r) => `<div class="font-semibold text-gray-800">${r.city_area || ''}</div><div class="text-gray-500">${r.zipcode || ''} &bull; ${r.state || ''}</div>`,
             (r) => {

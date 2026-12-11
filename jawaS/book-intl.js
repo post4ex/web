@@ -59,12 +59,28 @@ document.addEventListener('DOMContentLoaded', () => {
     const canDelete     = (ROLE_LEVELS[userRole] || 0) >= ROLE_LEVELS['ADMIN'];
 
     let currentCarrierBuyCost = null;
-    let _lastSkartCarrier = '';
+    let _lastIntlCarrier = '';
     let _isCalcMode = false;
-    let skartRates = [];
-    let skartRatesKey = '';
-    let skartRatesFetching = false;
+    let intlRates = [];
+    let intlRatesKey = '';
+    let intlRatesFetching = false;
     window._getCurrentCarrierBuyCost = () => currentCarrierBuyCost;
+
+    // Expose receiver/sender globals so core/book-order.js can mark the
+    // booking GLOBAL='Yes' for international destinations (override the
+    // Dox-checkbox based display value, which is wrong for BookIntl).
+    window._getBookingGlobals = () => ({
+        receiver: selectedContacts.receiver || null,
+        sender: selectedContacts.sender || null,
+        destCountry: _isCalcMode
+            ? (document.getElementById('calc_dest_country')?.value || '').trim()
+            : ((selectedContacts.receiver?.COUNTRY || '').trim() || (typeof _calcCountryMeta !== 'undefined' && _calcCountryMeta?.country_name) || ''),
+        countryCode: (typeof _calcCountryMeta !== 'undefined' && _calcCountryMeta?.country_code) || '',
+        originCountry: (selectedContacts.sender?.COUNTRY || '').trim(),
+        originCountryCode: /^[A-Z]{2}$/.test(String(selectedContacts.sender?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.sender.ZONE).trim().toUpperCase() : '',
+        bookingType: 'INTL',
+        shipmentType: (typeof _getSelectedShipmentType === 'function' ? _getSelectedShipmentType() : '') || '',
+    });
 
     // Show COST + info icon column on BookIntl
     const summaryCostCol = document.getElementById('summaryCostCol');
@@ -152,9 +168,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function populateCarrierDropdown() {
-        if (skartRatesFetching || skartRates.length > 0) return;
+        if (intlRatesFetching || intlRates.length > 0) return;
         carrierSelect.innerHTML = '<option value="">Add Box &amp; Product first</option>';
-        skartRatesKey = '';
+        intlRatesKey = '';
     }
 
     function setBookingFieldsLocked(locked) {
@@ -181,10 +197,10 @@ document.addEventListener('DOMContentLoaded', () => {
         carrierSelect.classList.toggle('bg-gray-200', !ready);
         carrierSelect.classList.toggle('cursor-not-allowed', !ready);
         if (ready) {
-            fetchSkartRatesIfNeeded();
+            fetchIntlRatesIfNeeded();
         } else {
-            skartRates = [];
-            skartRatesKey = '';
+            intlRates = [];
+            intlRatesKey = '';
             currentCarrierBuyCost = null;
             carrierSelect.innerHTML = '<option value="">Add Box &amp; Product first</option>';
             const costEl = document.getElementById('display_buy_cost');
@@ -320,7 +336,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function _syncCarrierCostFromSelection() {
         const selectedName = carrierSelect?.value?.trim() || '';
-        const match = skartRates.find(r => r.product_name === selectedName) || null;
+        const match = intlRates.find(r => r.product_name === selectedName) || null;
         const baseCost = match ? Number(match.cost || 0) : 0;
         const buyGst = match ? Number(match.gst ?? (baseCost * 0.18)) : 0;
         const totalBuy = match ? Number(match.total_with_gst ?? (baseCost + buyGst)) : 0;
@@ -333,15 +349,15 @@ document.addEventListener('DOMContentLoaded', () => {
         } : null;
         const costEl = document.getElementById('display_buy_cost');
         if (costEl) {
-            costEl.textContent = match ? baseCost.toFixed(2) : (skartRatesFetching ? '...' : '---');
+            costEl.textContent = match ? baseCost.toFixed(2) : (intlRatesFetching ? '...' : '---');
         }
-        if (selectedName !== _lastSkartCarrier || (match && document.getElementById('display_rate')?.textContent === '---')) {
-            _lastSkartCarrier = selectedName;
+        if (selectedName !== _lastIntlCarrier || (match && document.getElementById('display_rate')?.textContent === '---')) {
+            _lastIntlCarrier = selectedName;
             updateHelperTable();
         }
     }
 
-    async function fetchSkartRatesIfNeeded(force = false) {
+    async function fetchIntlRatesIfNeeded(force = false) {
         if (consignmentBoxes.length === 0 || consignmentProducts.length === 0) return;
         if (!_isCalcMode && (!selectedContacts.sender || !selectedContacts.receiver)) return;
 
@@ -366,11 +382,11 @@ document.addEventListener('DOMContentLoaded', () => {
             boxes: consignmentBoxes.map(b => [b.actualWeight, b.length, b.breadth, b.height]),
             prods: consignmentProducts.map(p => [p.name, p.hsnCode, p.qty, p.amount]),
         });
-        if (!force && reqKey === skartRatesKey) return;
-        skartRatesKey = reqKey;
+        if (!force && reqKey === intlRatesKey) return;
+        intlRatesKey = reqKey;
 
         const prevCarrier = carrierSelect?.value || '';
-        skartRatesFetching = true;
+        intlRatesFetching = true;
         const costEl = document.getElementById('display_buy_cost');
         if (costEl) costEl.textContent = '...';
         if (carrierSelect) {
@@ -378,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
-            const res = await callApi('/api/skart/get-rates', {
+            const res = await callApi('/api/intl/get-rates', {
                 origin_pincode:      origPin,
                 destination_pincode: destPin,
                 country_name:        countryName,
@@ -388,33 +404,33 @@ document.addEventListener('DOMContentLoaded', () => {
                 boxes:               consignmentBoxes,
                 products:            consignmentProducts,
             }, 'POST');
-            skartRatesFetching = false;
-            skartRates = Array.isArray(res?.data) ? res.data : [];
+            intlRatesFetching = false;
+            intlRates = Array.isArray(res?.data) ? res.data : [];
 
-            if (!skartRates.length) {
+            if (!intlRates.length) {
                 carrierSelect.innerHTML = '<option value="">No international carriers available</option>';
                 _syncCarrierCostFromSelection();
                 return;
             }
 
             carrierSelect.innerHTML = '<option value="">Select Carrier</option>';
-            skartRates.forEach(r => {
+            intlRates.forEach(r => {
                 const opt = document.createElement('option');
                 opt.value = r.product_name;
                 opt.textContent = `${r.product_name} — ₹${Number(r.cost || 0).toFixed(2)} (${r.tat_days}d)`;
                 carrierSelect.appendChild(opt);
             });
 
-            if (prevCarrier && skartRates.some(r => r.product_name === prevCarrier)) {
+            if (prevCarrier && intlRates.some(r => r.product_name === prevCarrier)) {
                 carrierSelect.value = prevCarrier;
             } else {
-                carrierSelect.value = skartRates[0].product_name;
+                carrierSelect.value = intlRates[0].product_name;
             }
             _syncCarrierCostFromSelection();
             updateDisplayTables();
         } catch (err) {
-            skartRatesFetching = false;
-            skartRates = [];
+            intlRatesFetching = false;
+            intlRates = [];
             if (carrierSelect) carrierSelect.innerHTML = '<option value="">Rate fetch failed</option>';
             _syncCarrierCostFromSelection();
             console.warn('[BookIntl] get-rates failed:', err?.message || err);
@@ -430,19 +446,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const body  = document.getElementById('carrierCostModalBody');
         if (!modal || !body) return;
 
-        if (skartRatesFetching) {
+        if (intlRatesFetching) {
             body.innerHTML = '<p class="text-gray-500 text-center py-4">Fetching live international rates...</p>';
-        } else if (!currentCarrierBuyCost && !skartRates.length) {
+        } else if (!currentCarrierBuyCost && !intlRates.length) {
             body.innerHTML = '<p class="text-gray-500 text-center py-4">Select consignor, consignee (with Country) and add Box &amp; Product first.</p>';
         } else {
-            const c = currentCarrierBuyCost || skartRates[0];
+            const c = currentCarrierBuyCost || intlRates[0];
             const row = (lbl, val) => `
                 <div class="flex justify-between items-center py-1 border-b border-gray-100">
                     <span class="text-gray-600">${lbl}</span>
                     <span class="font-mono font-semibold text-gray-800">₹${Number(val || 0).toFixed(2)}</span>
                 </div>`;
 
-            const others = skartRates.filter(o => o.product_name !== c.product_name);
+            const others = intlRates.filter(o => o.product_name !== c.product_name);
             const othersHtml = others.length ? `
                 <div class="border-t border-gray-200 pt-3 mt-2">
                     <div class="flex items-center justify-between mb-2">
@@ -618,6 +634,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('display_consignor').textContent = selectedContacts.sender?.UID || '---';
         document.getElementById('display_origin_pincode').textContent = originPincodeInput.value || '---';
         document.getElementById('display_origin_city').textContent = selectedContacts.sender?.CITY || '---';
+        { const el = document.getElementById('display_origin_country'); if (el) el.textContent = (selectedContacts.sender?.COUNTRY || '').trim() || '---'; }
+        { const el = document.getElementById('display_origin_country_code'); if (el) el.textContent = /^[A-Z]{2}$/.test(String(selectedContacts.sender?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.sender.ZONE).trim().toUpperCase() : '---'; }
         document.getElementById('display_consignee').textContent = selectedContacts.receiver?.UID || '---';
         document.getElementById('display_dest_pincode').textContent = destPincodeInput.value || '---';
         document.getElementById('display_dest_city').textContent = selectedContacts.receiver?.CITY || '---';
@@ -1723,17 +1741,17 @@ function renderLastBooked(ref) {
                 const isDox = !!document.getElementById('payment_global')?.checked;
                 if (isDox) {
                     _setShipmentTypeCheckbox('');
-                } else if (!document.querySelector('input[name="skart_shipment_type"]:checked')) {
+                } else if (!document.querySelector('input[name="intl_shipment_type"]:checked')) {
                     _setShipmentTypeCheckbox('1');
                 }
             }
             updateDisplayTables();
             updateAndDisplayCharges();
-            if (id === 'payment_global') fetchSkartRatesIfNeeded(true);
+            if (id === 'payment_global') fetchIntlRatesIfNeeded(true);
         });
     });
 
-    document.querySelectorAll('input[name="skart_shipment_type"]').forEach(cb => {
+    document.querySelectorAll('input[name="intl_shipment_type"]').forEach(cb => {
         cb.addEventListener('change', () => {
             if (cb.checked) {
                 _setShipmentTypeCheckbox(cb.value);
@@ -1746,7 +1764,7 @@ function renderLastBooked(ref) {
                 doxCb.dispatchEvent(new Event('change'));
                 return;
             }
-            fetchSkartRatesIfNeeded(true);
+            fetchIntlRatesIfNeeded(true);
         });
     });
 
@@ -1956,13 +1974,13 @@ function renderLastBooked(ref) {
 
     function _getSelectedShipmentType() {
         if (document.getElementById('payment_global')?.checked) return '2';
-        const checked = document.querySelector('input[name="skart_shipment_type"]:checked');
+        const checked = document.querySelector('input[name="intl_shipment_type"]:checked');
         return checked?.value || '1';
     }
 
     function _setShipmentTypeCheckbox(val) {
         const target = val == null ? '' : String(val);
-        document.querySelectorAll('input[name="skart_shipment_type"]').forEach(cb => {
+        document.querySelectorAll('input[name="intl_shipment_type"]').forEach(cb => {
             cb.checked = (cb.value === target);
         });
     }
@@ -2045,7 +2063,7 @@ function renderLastBooked(ref) {
             return _calcCountryMeta;
         }
         try {
-            const res = await callApi(`/api/skart/countries?q=${encodeURIComponent(q)}`, {}, 'GET');
+            const res = await callApi(`/api/intl/countries?q=${encodeURIComponent(q)}`, {}, 'GET');
             const list = Array.isArray(res?.data) ? res.data : [];
             const exact = list.find(c => (c.country_name || '').toLowerCase() === q.toLowerCase()) || list[0];
             if (exact) {
@@ -2060,7 +2078,7 @@ function renderLastBooked(ref) {
         if (!_isCalcMode) {
             _setCalcMode(true);
         }
-        await fetchSkartRatesIfNeeded(true);
+        await fetchIntlRatesIfNeeded(true);
         updateHelperTable();
         updateAndDisplayCharges();
     });
@@ -2077,7 +2095,7 @@ function renderLastBooked(ref) {
         const onCalcChange = () => {
             if (!_isCalcMode) return;
             checkMainDetailsAndToggleInputs();
-            fetchSkartRatesIfNeeded(false);
+            fetchIntlRatesIfNeeded(false);
         };
 
         origEl?.addEventListener('input', () => {
@@ -2096,7 +2114,7 @@ function renderLastBooked(ref) {
             if (q.length < 2) { ctryRes.classList.add('hidden'); ctryRes.innerHTML = ''; return; }
             ctryTimer = setTimeout(async () => {
                 try {
-                    const res = await callApi(`/api/skart/countries?q=${encodeURIComponent(q)}`, {}, 'GET');
+                    const res = await callApi(`/api/intl/countries?q=${encodeURIComponent(q)}`, {}, 'GET');
                     const list = Array.isArray(res?.data) ? res.data : [];
                     if (!list.length) { ctryRes.classList.add('hidden'); return; }
                     ctryRes.innerHTML = list.slice(0, 12).map((c, i) => {
@@ -2134,7 +2152,7 @@ function renderLastBooked(ref) {
                     if (!meta?.country_code) { resEl.classList.add('hidden'); return; }
                     try {
                         const zipParam = (paramName === 'city' && Number(meta.pincode_avail ?? 1) === 0) ? '&zipcode=0000' : '';
-                        const res = await callApi(`/api/skart/intl-pincode?country_code=${encodeURIComponent(meta.country_code)}${zipParam}&${paramName}=${encodeURIComponent(q)}`, {}, 'GET');
+                        const res = await callApi(`/api/intl/pincode?country_code=${encodeURIComponent(meta.country_code)}${zipParam}&${paramName}=${encodeURIComponent(q)}`, {}, 'GET');
                         const list = Array.isArray(res?.data) ? res.data : [];
                         if (!list.length) { resEl.classList.add('hidden'); return; }
                         resEl.innerHTML = list.slice(0, 15).map((r, i) => `

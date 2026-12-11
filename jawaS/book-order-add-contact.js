@@ -545,7 +545,7 @@ if (saveBtn) {
             cTimer = setTimeout(async () => {
                 try {
                     if (typeof callApi !== 'function') return;
-                    const res = await callApi(`/api/skart/countries?q=${encodeURIComponent(q)}`, {}, 'GET');
+                    const res = await callApi(`/api/intl/countries?q=${encodeURIComponent(q)}`, {}, 'GET');
                     cItems = Array.isArray(res?.data) ? res.data : [];
                     cIdx = -1;
                     if (!cItems.length) { closeCountryList(); return; }
@@ -628,7 +628,7 @@ if (saveBtn) {
                 try {
                     if (typeof callApi !== 'function') return;
                     const qs = buildParams(selectedCountryMeta, q);
-                    const res = await callApi(`/api/skart/intl-pincode?${qs}`, {}, 'GET');
+                    const res = await callApi(`/api/intl/pincode?${qs}`, {}, 'GET');
                     rows = Array.isArray(res?.data) ? res.data : [];
                     idx = -1;
                     if (!rows.length) { closeList(); return; }

@@ -2,6 +2,28 @@
 // BOOK-ORDER.JS (core) — Booking API: payload builder + API call
 // ============================================================================
 
+// International-order detection for the GLOBAL flag.
+// GLOBAL must mean "origin or destination is outside India", NOT the Dox
+// (document) checkbox — on BookIntl the Dox checkbox is `payment_global`,
+// so a non-Dox international parcel used to be saved GLOBAL='No' and a
+// domestic Dox booking GLOBAL='Yes'. The destination is judged from the
+// receiver contact: foreign COUNTRY, GLOBAL='Y' on the contact, a 2-letter
+// country-code ZONE, or a foreign-format (non 6-digit Indian) dest pincode.
+// `destCountry`/`countryCode` may be passed when known (BookIntl calc mode).
+function isInternationalDestination(contact, destPincode, destCountry, countryCode) {
+    const norm = (v) => String(v || '').trim().toUpperCase();
+    const ctry = norm(contact?.COUNTRY || destCountry);
+    if (ctry && ctry !== 'INDIA' && ctry !== 'IN') return true;
+    const code = norm(countryCode);
+    if (code && code !== 'IN' && code !== 'INDIA') return true;
+    if (norm(contact?.GLOBAL) === 'Y') return true;
+    const zone = norm(contact?.ZONE);
+    if (/^[A-Z]{2}$/.test(zone) && zone !== 'IN') return true;
+    const pin = String(destPincode || contact?.PINCODE || '').trim();
+    if (pin && pin !== '0000' && !/^[0-9]{6}$/.test(pin)) return true;
+    return false;
+}
+
 function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotals, orderDateInput, billCycle) {
     const code      = document.getElementById('display_code').textContent || '';
     const orderDate = toUnix(orderDateInput.value);
@@ -36,6 +58,10 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
         TRANSIT_DATE:   toUnix(orderDateInput.value),
         CONSIGNOR:      cleanValue(document.getElementById('display_consignor').textContent),
         ORIGIN_CITY:    cleanValue(document.getElementById('display_origin_city').textContent),
+        ORIGIN_COUNTRY: '',        // filled from _getBookingGlobals()/display cell below
+        ORIGIN_COUNTRY_CODE: '',
+        INTL_CARRIER:   '',        // international leg — Assign Global only, never the booking form
+        INTL_AWB:       '',
         ORIGIN_PINCODE: cleanValue(document.getElementById('display_origin_pincode').textContent),
         CONSIGNEE:      cleanValue(document.getElementById('display_consignee').textContent),
         DEST_CITY:      cleanValue(document.getElementById('display_dest_city').textContent),
@@ -82,6 +108,50 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
     orderData.OTHER_BUY_COST = buyCost?.OTHER_BUY_COST ?? 0;
     orderData.BUY_GST        = buyCost?.BUY_GST        ?? 0;
     orderData.TOTAL_BUY_COST = buyCost?.TOTAL_BUY_COST ?? 0;
+
+    // Origin country from the summary display cell (domestic pages set it
+    // from the sender contact; BookIntl hook above/below overrides when present).
+    // INTL_CARRIER/INTL_AWB deliberately stay '' — only Assign Global fills them.
+    try {
+        const ocEl = document.getElementById('display_origin_country');
+        if (ocEl) {
+            const ocv = (ocEl.textContent || '').trim();
+            if (ocv && ocv !== '---') orderData.ORIGIN_COUNTRY = ocv.toUpperCase();
+        }
+    } catch (_) {}
+    if (!orderData.ORIGIN_COUNTRY) {
+        try {
+            const oe = document.getElementById('display_origin_country_code');
+            if (oe && /^[A-Z]{2}$/.test((oe.textContent || '').trim().toUpperCase())) {
+                orderData.ORIGIN_COUNTRY_CODE = oe.textContent.trim().toUpperCase();
+            }
+        } catch (_) {}
+    }
+
+    // GLOBAL = international (origin/destination outside India), not Dox.
+    // Pages with a receiver contact (BookIntl) expose it via
+    // window._getBookingGlobals(); the generic builder falls back to the
+    // display value (domestic pages keep their manual checkbox behaviour).
+    try {
+        const globals = typeof window._getBookingGlobals === 'function' ? window._getBookingGlobals() : null;
+        if (globals) {
+            const intlDest = isInternationalDestination(globals.receiver, orderData.DEST_PINCODE, globals.destCountry, globals.countryCode);
+            const intlOrig = isInternationalDestination(globals.sender, orderData.ORIGIN_PINCODE, globals.originCountry, globals.originCountryCode);
+            if (intlDest || intlOrig) orderData.GLOBAL = 'Yes';
+            orderData.ORIGIN_COUNTRY = (globals.originCountry || '').trim().toUpperCase();
+            const oc = (globals.originCountryCode || '').trim().toUpperCase();
+            orderData.ORIGIN_COUNTRY_CODE = /^[A-Z]{2}$/.test(oc) ? oc : '';
+            // INTL_* stay blank here — Assign Global writes them after the
+            // intl booking (Intl AWB + carrier), domestic CARRIER/AWB_NUMBER
+            // is the nearby-airport leg and must stay untouched.
+            orderData.INTL_CARRIER = '';
+            orderData.INTL_AWB = '';
+            orderData.DEST_COUNTRY      = globals.destCountry      || orderData.DEST_COUNTRY      || '';
+            orderData.DEST_COUNTRY_CODE = globals.countryCode      || orderData.DEST_COUNTRY_CODE || '';
+            orderData.BOOKING_TYPE      = globals.bookingType      || orderData.BOOKING_TYPE      || '';
+            orderData.SHIPMENT_TYPE     = globals.shipmentType     || orderData.SHIPMENT_TYPE     || '';
+        }
+    } catch (_) { /* never block a booking on the GLOBAL derivation */ }
 
     const payload = {
         order: orderData,

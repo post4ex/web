@@ -1,6 +1,6 @@
 // ============================================================================
 // INTL-CALCULATIONS.JS — Dedicated calculation engine for BookIntl.html
-// sKart API base rates are Ex-GST:
+// Intl API base rates are Ex-GST:
 //   FRIGHT = baseCost + (baseCost * ratePct / 100) + addFlat
 //   Default: ratePct = 20 (%), addFlat = 100 (₹) — both editable in Helper Table
 //   GST: Always 18% on Taxable Amount regardless of client GST_INC setting
@@ -15,24 +15,24 @@ function calculateFreight(baseCost, ratePct, addFlat) {
     return fright > 0 ? fright : 0;
 }
 
-function getHelperTableData(chgWt, selectedCustomerDetails, transportType, skartMatch) {
-    const wt = Math.max(Number(chgWt) || 0, Number(skartMatch?.chargeable_weight || 0));
-    const weightCeiling = skartMatch?.chargeable_weight
-        ? Math.max(Number(chgWt) || 0, Number(skartMatch.chargeable_weight))
+function getHelperTableData(chgWt, selectedCustomerDetails, transportType, intlMatch) {
+    const wt = Math.max(Number(chgWt) || 0, Number(intlMatch?.chargeable_weight || 0));
+    const weightCeiling = intlMatch?.chargeable_weight
+        ? Math.max(Number(chgWt) || 0, Number(intlMatch.chargeable_weight))
         : (Math.ceil(wt * 2) / 2);
 
-    const weightZone = skartMatch?.product_code || 'INTL';
+    const weightZone = intlMatch?.product_code || 'INTL';
     const customerCode = selectedCustomerDetails?.CODE || 'INTL';
-    const rateUid = skartMatch
-        ? `${customerCode}-${skartMatch.product_code || 'INTL'}`
+    const rateUid = intlMatch
+        ? `${customerCode}-${intlMatch.product_code || 'INTL'}`
         : '---';
 
     return {
         weight_ceiling: weightCeiling.toFixed(2),
         weight_zone:    weightZone,
         rate_uid:       rateUid,
-        rate:           skartMatch ? '20' : '---',
-        add_rate:       skartMatch ? '100' : '---',
+        rate:           intlMatch ? '20' : '---',
+        add_rate:       intlMatch ? '100' : '---',
     };
 }
 
@@ -81,7 +81,7 @@ function calculateAllCharges(frightValue, summaryTotals, selectedCustomerDetails
         }
     }
 
-    // International billing always charges 18% GST (Ex-GST rates + 18% GST payable to sKart)
+    // International billing always charges 18% GST (Ex-GST rates + 18% GST payable)
     let sgst = 0, cgst = 0, igst = 0;
     if (isWithinState) {
         sgst = cgst = taxableAmount * 0.09;

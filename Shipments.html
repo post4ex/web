@@ -591,6 +591,25 @@
                     </div>
 
                     <form id="ac-form" class="space-y-4">
+                        <!-- Notification Audience Checkboxes (defaults match config.py WA_*_CARRIER) -->
+                        <div class="flex flex-wrap items-center justify-evenly sm:justify-between gap-x-3 gap-y-2 border border-gray-300 p-2 rounded">
+                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                <input id="ac-opt-consignor" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                                <span class="text-sm text-gray-700 whitespace-nowrap">Consignor</span>
+                            </label>
+                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                <input id="ac-opt-consignee" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                                <span class="text-sm text-gray-700 whitespace-nowrap">Consignee</span>
+                            </label>
+                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                <input id="ac-opt-client" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                                <span class="text-sm text-gray-700 whitespace-nowrap">Client</span>
+                            </label>
+                            <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                <input id="ac-opt-groups" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                                <span class="text-sm text-gray-700 whitespace-nowrap">Groups</span>
+                            </label>
+                        </div>
                         <fieldset class="border-t border-gray-200 pt-4">
                             <legend class="text-sm font-semibold text-gray-700 mb-2">Order</legend>
                             <div>
@@ -628,10 +647,6 @@
                                 <div>
                                     <label for="ac-transit-date" class="text-sm font-medium text-gray-700">Transit Date</label>
                                     <input type="date" id="ac-transit-date" class="mt-1 form-input">
-                                </div>
-                                <div class="sm:col-span-2">
-                                    <label for="ac-dyna-awb" class="text-sm font-medium text-gray-700">Dyna AWB</label>
-                                    <input type="text" id="ac-dyna-awb" class="mt-1 form-input" placeholder="Dyna AWB">
                                 </div>
                             </div>
                         </fieldset>

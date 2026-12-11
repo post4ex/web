@@ -56,6 +56,18 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentCarrierBuyCost = null;
     window._getCurrentCarrierBuyCost = () => currentCarrierBuyCost;
 
+    // Origin-country hook for core/book-order.js (sender contact is the origin).
+    window._getBookingGlobals = () => ({
+        receiver: selectedContacts.receiver || null,
+        sender: selectedContacts.sender || null,
+        destCountry: (selectedContacts.receiver?.COUNTRY || '').trim(),
+        countryCode: /^[A-Z]{2}$/.test(String(selectedContacts.receiver?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.receiver.ZONE).trim().toUpperCase() : '',
+        originCountry: (selectedContacts.sender?.COUNTRY || '').trim(),
+        originCountryCode: /^[A-Z]{2}$/.test(String(selectedContacts.sender?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.sender.ZONE).trim().toUpperCase() : '',
+        bookingType: '',
+        shipmentType: '',
+    });
+
     // Show COST + info icon column ONLY for Manager+
     const summaryCostCol = document.getElementById('summaryCostCol');
     if (isManagerPlus && summaryCostCol) {
@@ -68,6 +80,151 @@ document.addEventListener('DOMContentLoaded', () => {
     let selectedCustomerDetails = {};
     let selectedContacts = { sender: null, receiver: null };
     let summaryTotals = { totalWgt: 0, totalChgWt: 0, boxCount: 0, totalAmount: 0 };
+
+    function _setEditListCollapsed(collapsed) {
+        const listPane  = document.getElementById('editOrdersListPane');
+        const emptyEl   = document.getElementById('editOrderEmptyState');
+        const formCard  = document.getElementById('editOrderMainContainer');
+        if (listPane) {
+            listPane.style.display = collapsed ? 'none' : 'flex';
+            listPane.classList.toggle('hidden', !!collapsed);
+        }
+        if (emptyEl) {
+            emptyEl.style.display = collapsed ? 'none' : 'flex';
+            emptyEl.classList.toggle('hidden', !!collapsed);
+        }
+        if (formCard) {
+            formCard.style.display = collapsed ? 'flex' : 'none';
+            formCard.classList.toggle('hidden', !collapsed);
+        }
+    }
+
+    function _populateEditFilterDropdowns() {
+        const orders = Object.values(appData.ORDERS || {});
+        const fill = (id, vals) => {
+            const sel = document.getElementById(id);
+            if (!sel) return;
+            const prev = sel.value;
+            sel.innerHTML = '<option value="">All</option>';
+            Array.from(vals).filter(Boolean).sort().forEach(v => {
+                const o = document.createElement('option');
+                o.value = v; o.textContent = v;
+                sel.appendChild(o);
+            });
+            if (prev) sel.value = prev;
+        };
+        fill('edit-filter-branch',  new Set(orders.map(o => o.BRANCH)));
+        fill('edit-filter-code',    new Set(orders.map(o => o.CODE)));
+        fill('edit-filter-carrier', new Set(orders.map(o => o.CARRIER)));
+    }
+
+    function _renderEditOrderList(query) {
+        const listEl = document.getElementById('editOrdersList');
+        const msgEl  = document.getElementById('editOrdersListMsg');
+        const errEl  = document.getElementById('editOrdersErr');
+        const clearBtn = document.getElementById('editClearSearchBtn');
+        if (!listEl || !msgEl) return;
+
+        const searchEl = document.getElementById('editOrdersSearch');
+        const q = String(query !== undefined ? query : (searchEl?.value || '')).trim().toLowerCase();
+        let startDate = document.getElementById('edit-filter-start-date')?.value || '';
+        let endDate   = document.getElementById('edit-filter-end-date')?.value || '';
+        const branch  = document.getElementById('edit-filter-branch')?.value || '';
+        const code    = document.getElementById('edit-filter-code')?.value || '';
+        const carrier = document.getElementById('edit-filter-carrier')?.value || '';
+
+        const isAnyFilter = Boolean(startDate || endDate || branch || code || carrier || q);
+        if (clearBtn) clearBtn.classList.toggle('hidden', !isAnyFilter);
+
+        if (!isAnyFilter) {
+            const today = new Date();
+            const firstDay = today.getDate() <= 10
+                ? new Date(today.getFullYear(), today.getMonth() - 1, 1)
+                : new Date(today.getFullYear(), today.getMonth(), 1);
+            startDate = firstDay.toISOString().split('T')[0];
+        }
+
+        const orders = Object.values(appData.ORDERS || {});
+        const b2b2c  = appData.B2B2C || {};
+
+        const getContact = (uid) => {
+            if (!uid) return null;
+            return b2b2c[uid] || Object.values(b2b2c).find(c => c && (c.UID === uid || c.CODE === uid)) || null;
+        };
+
+        const parseOrderDate = (val) => {
+            if (!val) return null;
+            const n = Number(val);
+            const d = new Date(!isNaN(n) && n > 0 ? (n < 1e12 ? n * 1000 : n) : val);
+            return isNaN(d.getTime()) ? null : d;
+        };
+
+        const filtered = orders
+            .filter(o => {
+                if (!o || !o.REFERENCE) return false;
+                const od = parseOrderDate(o.ORDER_DATE);
+                if (!od) return false;
+                if (startDate && od < new Date(startDate + 'T00:00:00Z')) return false;
+                if (endDate && od > new Date(endDate + 'T23:59:59Z')) return false;
+                if (branch && o.BRANCH !== branch) return false;
+                if (code && o.CODE !== code) return false;
+                if (carrier && o.CARRIER !== carrier) return false;
+                if (!q) return true;
+                const cnorObj = getContact(o.CONSIGNOR);
+                const cneeObj = getContact(o.CONSIGNEE);
+                const cnor = cnorObj?.NAME || o.CONSIGNOR || '';
+                const cnee = cneeObj?.NAME || o.CONSIGNEE || '';
+                return [
+                    o.REFERENCE, o.AWB_NUMBER, o.INVOICE_ID, o.INV_NUMBER,
+                    o.CODE, cnor, cnee, cneeObj?.CITY || o.DEST_CITY,
+                    cneeObj?.PINCODE || o.DEST_PINCODE, cnorObj?.CITY || o.ORIGIN_CITY
+                ].some(v => String(v || '').toLowerCase().includes(q));
+            })
+            .sort((a, b) => Number(b.ORDER_DATE || 0) - Number(a.ORDER_DATE || 0));
+
+        listEl.innerHTML = '';
+        if (!filtered.length) {
+            msgEl.textContent = orders.length ? 'No matching orders.' : 'Loading orders…';
+            msgEl.classList.remove('hidden');
+            return;
+        }
+        msgEl.classList.add('hidden');
+
+        const fmtShortDate = (val) => {
+            const d = parseOrderDate(val);
+            if (!d) return fmtDate(val);
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const yy = String(d.getFullYear()).slice(-2);
+            return `${dd}-${mm}-${yy}`;
+        };
+
+        filtered.forEach(o => {
+            const ref  = o.REFERENCE;
+            const cnor = getContact(o.CONSIGNOR)?.NAME || o.CONSIGNOR || 'Unknown';
+            const cnee = getContact(o.CONSIGNEE)?.NAME || o.CONSIGNEE || 'Unknown';
+            const invNo = String(o.INV_NUMBER || '').trim();
+            const li = document.createElement('li');
+            li.dataset.ref = ref;
+            if (String(ref) === String(editOrderRef)) li.classList.add('selected');
+            li.innerHTML = `<strong>${o.AWB_NUMBER || 'No AWB'}${o.CODE ? ` - ${o.CODE}` : ''}</strong><span class="sv-item-sub">${cnor} &rarr;<br>${cnee}${o.DEST_CITY ? ` - ${o.DEST_CITY}` : ''}</span><div class="sv-item-meta"><span>Ref: ${ref} | ${fmtShortDate(o.ORDER_DATE)}</span>${invNo ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">Inv: ${invNo}</span>` : ''}</div>`;
+            li.addEventListener('click', () => {
+                if (invNo) {
+                    const msg = `Cannot edit order ${ref}: Invoice ${invNo} is already generated.`;
+                    if (errEl) {
+                        errEl.textContent = msg;
+                        errEl.classList.remove('hidden');
+                    }
+                    if (typeof showNotification === 'function') showNotification(msg, 'error');
+                    return;
+                }
+                if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+                _setEditListCollapsed(true);
+                prefillEditOrder(ref);
+            });
+            listEl.appendChild(li);
+        });
+    }
 
     function initializeAppLogic(eventDetail) {
         if (!eventDetail || !eventDetail.data) {
@@ -83,9 +240,17 @@ document.addEventListener('DOMContentLoaded', () => {
             customerNameSelect.selectedIndex = 1;
             handleCustomerSelectionChange();
         }
+        _populateEditFilterDropdowns();
+        _renderEditOrderList(document.getElementById('editOrdersSearch')?.value || '');
         // Edit mode detection
-        const editRef = sessionStorage.getItem('editOrderRef');
-        if (editRef) prefillEditOrder(editRef);
+        const urlRef = new URLSearchParams(window.location.search).get('ref');
+        const editRef = urlRef || sessionStorage.getItem('editOrderRef');
+        if (editRef) {
+            _setEditListCollapsed(true);
+            prefillEditOrder(editRef);
+        } else if (!editOrderRef) {
+            _setEditListCollapsed(false);
+        }
     }
 
     function handleDataRefresh(eventDetail) {
@@ -93,6 +258,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!eventDetail || !eventDetail.data) return;
         appData = eventDetail.data;
         updateAllDropdowns();
+        _populateEditFilterDropdowns();
+        _renderEditOrderList(document.getElementById('editOrdersSearch')?.value || '');
         // Hide last booked card if its order was deleted via SSE
         if (lastBookedRef && !Object.values(appData.ORDERS || {}).some(o => String(o.REFERENCE) === String(lastBookedRef))) {
             const lbs = document.getElementById('lastBookedSection');
@@ -555,6 +722,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('display_consignor').textContent = selectedContacts.sender?.UID || '---';
         document.getElementById('display_origin_pincode').textContent = originPincodeInput.value || '---';
         document.getElementById('display_origin_city').textContent = selectedContacts.sender?.CITY || '---';
+        { const el = document.getElementById('display_origin_country'); if (el) el.textContent = (selectedContacts.sender?.COUNTRY || '').trim() || '---'; }
+        { const el = document.getElementById('display_origin_country_code'); if (el) el.textContent = /^[A-Z]{2}$/.test(String(selectedContacts.sender?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.sender.ZONE).trim().toUpperCase() : '---'; }
         document.getElementById('display_consignee').textContent = selectedContacts.receiver?.UID || '---';
         document.getElementById('display_dest_pincode').textContent = destPincodeInput.value || '---';
         document.getElementById('display_dest_city').textContent = selectedContacts.receiver?.CITY || '---';
@@ -1182,11 +1351,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const prods    = Object.values(appData.PRODUCTS  || {}).filter(p => String(p.REFERENCE) === String(ref));
 
         // Show edit banner
+        document.getElementById('editOrderBanner')?.remove();
         const banner = document.createElement('div');
         banner.id = 'editOrderBanner';
         banner.className = 'p-2 text-sm text-center font-semibold bg-yellow-100 text-yellow-800 border-b border-yellow-300';
         banner.textContent = 'Editing Order: ' + ref;
-        document.querySelector('main')?.prepend(banner);
+        (document.getElementById('editOrderMainContainer') || document.querySelector('main'))?.prepend(banner);
 
         // Change Book button
         if (bookButton) {
@@ -1645,7 +1815,53 @@ function renderLastBooked(ref) {
         NavigationGuard.markClean();
     });
 
-    cancelButton.addEventListener('click', resetFullForm);
+    document.getElementById('editOrdersSearch')?.addEventListener('input', (e) => {
+        _renderEditOrderList(e.target.value);
+    });
+    document.getElementById('editFilterToggleBtn')?.addEventListener('click', () => {
+        document.getElementById('editFilterModal')?.classList.remove('hidden');
+    });
+    document.getElementById('close-edit-filter-modal')?.addEventListener('click', () => {
+        document.getElementById('editFilterModal')?.classList.add('hidden');
+    });
+    document.getElementById('edit-apply-filters')?.addEventListener('click', () => {
+        document.getElementById('editFilterModal')?.classList.add('hidden');
+        _renderEditOrderList();
+    });
+    const _resetEditFilters = () => {
+        const s = document.getElementById('editOrdersSearch'); if (s) s.value = '';
+        ['edit-filter-start-date','edit-filter-end-date','edit-filter-branch','edit-filter-code','edit-filter-carrier'].forEach(id => {
+            const el = document.getElementById(id); if (el) el.value = '';
+        });
+        document.getElementById('editFilterModal')?.classList.add('hidden');
+        _renderEditOrderList('');
+    };
+    document.getElementById('edit-reset-filters')?.addEventListener('click', _resetEditFilters);
+    document.getElementById('editClearSearchBtn')?.addEventListener('click', _resetEditFilters);
+
+    document.getElementById('editNewOrderBtn')?.addEventListener('click', () => {
+        editOrderRef = null;
+        document.getElementById('editOrderBanner')?.remove();
+        if (bookButton) {
+            bookButton.style.backgroundColor = '';
+            bookButton.textContent = 'Book';
+        }
+        resetFullForm();
+        _setEditListCollapsed(true);
+    });
+
+    cancelButton.addEventListener('click', () => {
+        editOrderRef = null;
+        document.getElementById('editOrderBanner')?.remove();
+        if (bookButton) {
+            bookButton.style.backgroundColor = '';
+            bookButton.textContent = 'Book';
+        }
+        resetFullForm();
+        _setEditListCollapsed(false);
+        _populateEditFilterDropdowns();
+        _renderEditOrderList(document.getElementById('editOrdersSearch')?.value || '');
+    });
 
     const bookItButton = document.getElementById('book_it_button');
     if (bookItButton) {
@@ -1706,6 +1922,9 @@ function renderLastBooked(ref) {
                     bookingMessage.textContent = `Updated (Ref: ${savedEditRef}) — server confirmation pending.`;
                     bookingMessage.className = 'p-2 text-sm text-center rounded-md mt-2 text-yellow-700 bg-yellow-50';
                 }
+                _setEditListCollapsed(false);
+                _populateEditFilterDropdowns();
+        _renderEditOrderList(document.getElementById('editOrdersSearch')?.value || '');
             } catch (error) {
                 bookingMessage.textContent = `Update failed: ${error.message}`;
                 bookingMessage.className = 'p-2 text-sm text-center rounded-md mt-2 text-red-700 bg-red-100';

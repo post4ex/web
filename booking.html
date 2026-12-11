@@ -6,6 +6,8 @@
     <title>Booking Desk</title>
     <link href="assets/css/style.css" rel="stylesheet">
     <link href="assets/css/inter-font.css" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/fontawesome.css">
+    <link rel="stylesheet" href="assets/css/cropper.min.css">
     <!-- Preload native booking/edit pages for fast navigation -->
     <link rel="prefetch" href="BookOrder.html">
     <link rel="prefetch" href="BookIntl.html">
@@ -42,6 +44,21 @@
         .detail-card { background:#fff;border-radius:.5rem;border:1px solid #e5e7eb;box-shadow:0 1px 2px rgba(0,0,0,.05); }
         .detail-card-header { padding:.75rem 1rem;border-bottom:1px solid #e5e7eb;background:#f9fafb;border-radius:.5rem .5rem 0 0; }
         .detail-card-body { padding:1rem; }
+
+        /* Assign Carrier / Assign Global view (mirrors Shipments.html so the shared tile JS lays out identically) */
+        #assignCarrierView,
+        #assignGlobalView { display:none;width:100%; }
+        /* Shipments.html lets the split view be 100vh and the page scroll under the site
+           header, so the pane header and the Reports footer are not pinned to the screen.
+           Do the same here only while Assign Carrier is open. */
+        body { height:100vh;overflow:hidden; }
+        body.ac-open { height:auto;overflow-y:auto;overflow-x:hidden; }
+        body.ac-open > .app-shell { height:auto !important;overflow:visible !important; }
+        #ac-list li.incomplete,
+        #ag-list li.incomplete { border-color:#fcd34d; background-color:#fffbeb; }
+        #ac-list li.incomplete:hover,
+        #ag-list li.incomplete:hover { background-color:#fef3c7; }
+        #ac-list li.incomplete:hover { background-color:#fef3c7; }
     </style>
     <!-- Immediate Layout Cache Injection to Prevent Page Navigation Flicker -->
     <script>
@@ -122,10 +139,10 @@
         })();
     </script>
 </head>
-<body class="bg-gray-100 flex flex-col" style="height:100vh;overflow:hidden;">
+<body class="bg-gray-100 flex flex-col">
     <div id="header-placeholder" style="min-height:56px"><div class="animate-pulse bg-gray-200 h-14 w-full"></div></div>
 
-    <div class="flex flex-col" style="height:calc(100vh - 56px);overflow:hidden;">
+    <div class="app-shell flex flex-col" style="height:calc(100vh - 56px);overflow:hidden;">
 
         <!-- ── TILES VIEW ── -->
         <div id="tilesView">
@@ -134,11 +151,12 @@
                 <div class="pagetitle-bar"></div>
             </div>
             <div class="tile-grid">
-                <div class="tile" data-tile="pickup-request" style="border-color:#dbeafe;"><div class="tile-icon">🚐</div><div class="tile-label">Pickup Request</div></div>
+                <div class="tile" data-tile="pickup-request" style="border-color:#dbeafe;"><div class="tile-icon">🚐</div><div class="tile-label">Request Pickup</div></div>
                 <div class="tile" data-tile="book-order"     style="border-color:#d1fae5;"><div class="tile-icon">📦</div><div class="tile-label">Book Order</div></div>
                 <div class="tile" data-tile="book-global"    style="border-color:#fce7f3;"><div class="tile-icon">🌍</div><div class="tile-label">Book Global</div></div>
                 <div class="tile" data-tile="edit-order"     style="border-color:#e0e7ff;"><div class="tile-icon">✏️</div><div class="tile-label">Edit Order</div></div>
                 <div class="tile" data-tile="assign-carrier" style="border-color:#fef3c7;"><div class="tile-icon">🚚</div><div class="tile-label">Assign Carrier</div></div>
+                <div class="tile" data-tile="assign-global"  style="border-color:#e0f2fe;"><div class="tile-icon">🌐</div><div class="tile-label">Assign Global</div></div>
             </div>
         </div>
 
@@ -151,6 +169,7 @@
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
                         </button>
                         <h2 id="splitTitle" class="text-lg font-bold text-gray-800 flex-1"></h2>
+                        <button id="pickupNewBtn" class="btn-ghost btn-sm hidden">NEW</button>
                         <button id="ordersAddBtn" class="btn-ghost btn-sm hidden">+ Add</button>
                     </div>
                     <input id="ordersSearch" type="text" placeholder="Search…" class="form-input text-sm">
@@ -174,10 +193,239 @@
             </main>
         </div>
 
+        <!-- ── ASSIGN CARRIER VIEW (shared with Shipments.html) ── -->
+        <div id="assignCarrierView" class="split-view" style="display:none;width:100%;">
+
+            <!-- Left Sidebar: Shipments List -->
+            <aside id="ac-list-pane">
+                <div class="sv-pane-header">
+                    <div class="flex items-center gap-2 mb-3">
+                        <button id="ac-back-to-tiles-btn" class="text-gray-400 hover:text-gray-700 p-1 rounded" title="Back to tiles">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                        </button>
+                        <h2 class="text-xl font-bold text-gray-800 flex-1">Assign Carrier</h2>
+                    </div>
+                    <input type="text" id="ac-search" placeholder="Search AWB, Ref, Client..." class="form-input text-sm">
+                </div>
+                <div class="sv-pane-body">
+                    <p id="ac-placeholder" class="text-gray-600 p-4 text-center">Loading shipment data...</p>
+                    <ul id="ac-list" class="hidden"></ul>
+                </div>
+                <!-- Pinned Bottom Reports Button (Ledger style) -->
+                <div id="acReportBtnContainer" class="p-3 border-t border-gray-200 bg-white flex-shrink-0">
+                    <button id="acReportBtn" type="button" class="btn-ghost w-full justify-center px-4 py-2.5 text-sm font-semibold flex items-center gap-2 text-center">
+                        <i class="fa-solid fa-folder text-sm"></i>
+                        <span>Reports</span>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- Right Pane: Update Form -->
+            <main id="ac-form-pane" class="p-6 md:p-8 hidden md:block">
+
+                <div class="p-4 border-b md:hidden bg-white -mt-6 -mx-6 mb-6 shadow-sm">
+                    <button type="button" id="ac-back-to-list" class="btn btn-sm flex items-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                        Back to List
+                    </button>
+                </div>
+
+                <div id="ac-empty-view" class="h-full flex items-center justify-center">
+                    <p class="text-gray-500 text-lg">Select a shipment from the list to update.</p>
+                </div>
+
+                <div id="acReportView" class="hidden space-y-6"></div>
+
+                <div id="ac-form-view" class="hidden max-w-2xl mx-auto">
+                    <div class="bg-white rounded-xl shadow-lg p-8 space-y-6">
+                        <div class="text-center">
+                            <h1 class="text-2xl font-bold text-gray-800">Assign Carrier</h1>
+                            <p class="mt-1 text-sm text-gray-500">Update carrier and shipment details below.</p>
+                        </div>
+
+                        <form id="ac-form" class="space-y-4">
+                            <!-- Notification Audience Checkboxes (defaults match config.py WA_*_CARRIER) -->
+                            <div class="flex flex-wrap items-center justify-evenly sm:justify-between gap-x-3 gap-y-2 border border-gray-300 p-2 rounded">
+                                <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                    <input id="ac-opt-consignor" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                                    <span class="text-sm text-gray-700 whitespace-nowrap">Consignor</span>
+                                </label>
+                                <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                    <input id="ac-opt-consignee" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                                    <span class="text-sm text-gray-700 whitespace-nowrap">Consignee</span>
+                                </label>
+                                <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                    <input id="ac-opt-client" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                                    <span class="text-sm text-gray-700 whitespace-nowrap">Client</span>
+                                </label>
+                                <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                    <input id="ac-opt-groups" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                                    <span class="text-sm text-gray-700 whitespace-nowrap">Groups</span>
+                                </label>
+                            </div>
+                            <fieldset class="border-t border-gray-200 pt-4">
+                                <legend class="text-sm font-semibold text-gray-700 mb-2">Order</legend>
+                                <div>
+                                    <label for="ac-reference" class="text-sm font-medium text-gray-700">Reference ID</label>
+                                    <div class="flex items-center gap-2">
+                                        <input type="text" id="ac-reference" readonly
+                                            class="mt-1 form-input bg-gray-100 flex-1" placeholder="Select a shipment">
+                                        <button id="ac-upload-btn" onclick="var ref=document.getElementById('ac-reference').value;if(ref)window.miniUploader?.setReferenceWithDefaultType(ref, 'Reciept')" title="Upload Reciept" class="p-1.5 text-green-600 rounded hover:bg-green-50 mt-1"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12"/></svg></button>
+                                    </div>
+                                </div>
+                            </fieldset>
+
+                            <fieldset class="border-t border-gray-200 pt-4">
+                                <legend class="text-sm font-semibold text-gray-700 mb-3">Fields to Update</legend>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div class="min-w-0">
+                                        <label for="ac-carrier" class="text-sm font-medium text-gray-700">Carrier <span class="text-red-500">*</span></label>
+                                        <select id="ac-carrier" class="mt-1 form-input bg-white w-full" required>
+                                            <option value="">Select a carrier</option>
+                                        </select>
+                                        <p id="ac-carrier-error" class="text-xs text-red-500 mt-1 hidden">Please select a carrier.</p>
+                                    </div>
+                                    <div>
+                                        <label for="ac-awb" class="text-sm font-medium text-gray-700">AWB Number <span class="text-red-500">*</span></label>
+                                        <div class="relative mt-1">
+                                            <input type="text" id="ac-awb" class="form-input w-full pr-10" placeholder="AWB number" required>
+                                            <scan-barcode id="ac-awb-scanner" icon-only style="position:absolute;right:0.5rem;top:50%;transform:translateY(-50%);line-height:0;"></scan-barcode>
+                                        </div>
+                                        <p id="ac-awb-error" class="text-xs text-red-500 mt-1 hidden">AWB number is required.</p>
+                                    </div>
+                                    <div>
+                                        <label for="ac-order-date" class="text-sm font-medium text-gray-700">Order Date</label>
+                                        <input type="date" id="ac-order-date" class="mt-1 form-input">
+                                    </div>
+                                    <div>
+                                        <label for="ac-transit-date" class="text-sm font-medium text-gray-700">Transit Date</label>
+                                        <input type="date" id="ac-transit-date" class="mt-1 form-input">
+                                    </div>
+                                </div>
+                            </fieldset>
+
+                            <button type="submit" id="ac-submit-btn"
+                                class="btn w-full flex justify-center items-center disabled:opacity-45">
+                                <span id="ac-btn-text">Update Order</span>
+                                <svg id="ac-spinner" class="h-5 w-5 ml-3 text-white hidden animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                            </button>
+                        </form>
+
+                        <div id="ac-response" class="mt-2 p-4 text-sm rounded-md hidden"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- ── ASSIGN GLOBAL VIEW (Posts international orders) ── -->
+        <div id="assignGlobalView" class="split-view" style="display:none;width:100%;">
+            <aside id="ag-list-pane">
+                <div class="sv-pane-header">
+                    <div class="flex items-center gap-2 mb-3">
+                        <button id="ag-back-to-tiles-btn" class="text-gray-400 hover:text-gray-700 p-1 rounded" title="Back to tiles">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                        </button>
+                        <h2 class="text-xl font-bold text-gray-800 flex-1">Assign Global</h2>
+                    </div>
+                    <input type="text" id="ag-search" placeholder="Search Ref, Client, Country, City..." class="form-input text-sm">
+                </div>
+                <div class="sv-pane-body">
+                    <p id="ag-placeholder" class="text-gray-600 p-4 text-center">Loading global orders...</p>
+                    <ul id="ag-list" class="hidden"></ul>
+                </div>
+            </aside>
+
+            <main id="ag-form-pane" class="p-6 md:p-8 hidden md:block">
+                <div class="p-4 border-b md:hidden bg-white -mt-6 -mx-6 mb-6 shadow-sm">
+                    <button type="button" id="ag-back-to-list" class="btn btn-sm flex items-center">
+                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                        Back to List
+                    </button>
+                </div>
+
+                <div id="ag-empty-view" class="h-full flex items-center justify-center">
+                    <p class="text-gray-500 text-lg">Select a global order from the list to post.</p>
+                </div>
+
+                <div id="ag-form-view" class="hidden max-w-2xl mx-auto">
+                    <div class="bg-white rounded-xl shadow-lg p-6 sm:p-8 space-y-5">
+                        <div class="flex items-center justify-between border-b pb-3">
+                            <div>
+                                <h1 class="text-xl font-bold text-gray-800">Assign Global</h1>
+                                <p class="text-xs text-gray-500">Review details, fetch rates, and post booking.</p>
+                            </div>
+                            <button type="button" id="ag-fetch-rates-btn" class="btn btn-sm">Fetch Rates</button>
+                        </div>
+
+                        <div id="ag-order-summary" class="p-3 bg-gray-50 border border-gray-200 rounded"></div>
+                        <div id="ag-rates-box" class="hidden space-y-2"></div>
+
+                        <form id="ag-form" class="space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label for="ag-reference" class="text-xs font-medium text-gray-700">Reference ID</label>
+                                    <input type="text" id="ag-reference" readonly class="mt-1 form-input bg-gray-100 text-sm">
+                                </div>
+                                <div>
+                                    <label for="ag-shipment-type" class="text-xs font-medium text-gray-700">Shipment Type</label>
+                                    <select id="ag-shipment-type" class="mt-1 form-input bg-white text-sm">
+                                        <option value="1">Parcel / Sample</option>
+                                        <option value="2">Courier Document</option>
+                                        <option value="4">Commercial</option>
+                                        <option value="5">Cargo Commercial</option>
+                                        <option value="6">E-commerce</option>
+                                        <option value="7">CSB V</option>
+                                        <option value="8">Fair &amp; Exhibition</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="ag-doc-type" class="text-xs font-medium text-gray-700">Consignor Doc Type</label>
+                                    <select id="ag-doc-type" class="mt-1 form-input bg-white text-sm">
+                                        <option value="1">PAN</option>
+                                        <option value="2">Aadhaar</option>
+                                        <option value="4">GSTIN</option>
+                                        <option value="5">Passport</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="ag-doc-no" class="text-xs font-medium text-gray-700">Consignor Doc Number</label>
+                                    <input type="text" id="ag-doc-no" class="mt-1 form-input text-sm" placeholder="PAN / Aadhaar / GSTIN">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label for="ag-intl-awb" class="text-xs font-medium text-gray-700">Intl AWB (manual entry, optional)</label>
+                                    <input type="text" id="ag-intl-awb" class="mt-1 form-input text-sm" placeholder="Enter Intl AWB to save directly — leave blank to post">
+                                    <p id="ag-intl-awb-hint" class="text-[11px] text-gray-400 mt-1">Blank chhodne par booking post hogi. AWB bharne par sirf data save hoga, post nahi hoga.</p>
+                                </div>
+                            </div>
+
+                            <div class="flex gap-3 pt-2">
+                                <button type="submit" id="ag-submit-btn" class="btn flex-1 flex justify-center items-center disabled:opacity-45">
+                                    <span id="ag-btn-text">Post</span>
+                                    <svg id="ag-spinner" class="h-5 w-5 ml-2 text-white hidden animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </form>
+
+                        <div id="ag-response" class="hidden"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
     </div>
 
     <div id="footer-placeholder" style="min-height:36px"><div class="animate-pulse bg-gray-200 h-10 w-full"></div></div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="core/app-config.js"></script>
     <script src="core/app-notify.js"></script>
     <script src="core/app-api.js"></script>
@@ -186,6 +434,15 @@
     <script src="core/layout.js"></script>
     <script src="core/indexeddb.js"></script>
     <script src="core/formatIST.js"></script>
+    <script src="core/assign-carrier-api.js"></script>
+    <script src="core/uploader-image.js"></script>
+    <script src="utils/uploader-camera.js"></script>
+    <script src="core/upload-api.js"></script>
+    <script src="jawaS/mini-uploader.js"></script>
+    <script src="jawaS/shipments-reports.js"></script>
+    <script src="jawaS/shipments-assign-carrier-tile.js"></script>
+    <script src="jawaS/assign-global.js"></script>
+    <script type="module" src="utils/barcode-scanner.js"></script>
     <script src="jawaS/orders.js"></script>
 </body>
 </html>

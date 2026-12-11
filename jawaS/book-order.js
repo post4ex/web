@@ -53,6 +53,18 @@ document.addEventListener('DOMContentLoaded', () => {
     let currentCarrierBuyCost = null;
     window._getCurrentCarrierBuyCost = () => currentCarrierBuyCost;
 
+    // Origin-country hook for core/book-order.js (sender contact is the origin).
+    window._getBookingGlobals = () => ({
+        receiver: selectedContacts.receiver || null,
+        sender: selectedContacts.sender || null,
+        destCountry: (selectedContacts.receiver?.COUNTRY || '').trim(),
+        countryCode: /^[A-Z]{2}$/.test(String(selectedContacts.receiver?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.receiver.ZONE).trim().toUpperCase() : '',
+        originCountry: (selectedContacts.sender?.COUNTRY || '').trim(),
+        originCountryCode: /^[A-Z]{2}$/.test(String(selectedContacts.sender?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.sender.ZONE).trim().toUpperCase() : '',
+        bookingType: '',
+        shipmentType: '',
+    });
+
     // Show COST + info icon column ONLY for Manager+
     const summaryCostCol = document.getElementById('summaryCostCol');
     if (isManagerPlus && summaryCostCol) {
@@ -559,6 +571,8 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('display_consignor').textContent = selectedContacts.sender?.UID || '---';
         document.getElementById('display_origin_pincode').textContent = originPincodeInput.value || '---';
         document.getElementById('display_origin_city').textContent = selectedContacts.sender?.CITY || '---';
+        { const el = document.getElementById('display_origin_country'); if (el) el.textContent = (selectedContacts.sender?.COUNTRY || '').trim() || '---'; }
+        { const el = document.getElementById('display_origin_country_code'); if (el) el.textContent = /^[A-Z]{2}$/.test(String(selectedContacts.sender?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.sender.ZONE).trim().toUpperCase() : '---'; }
         document.getElementById('display_consignee').textContent = selectedContacts.receiver?.UID || '---';
         document.getElementById('display_dest_pincode').textContent = destPincodeInput.value || '---';
         document.getElementById('display_dest_city').textContent = selectedContacts.receiver?.CITY || '---';

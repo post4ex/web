@@ -552,14 +552,14 @@
                             </div>
                         </div>
 
-                        <!-- sKart Shipment Type Strip (3x2 Grid) -->
+                        <!-- Intl Shipment Type Strip (3x2 Grid) -->
                         <div id="shipmentTypeStrip" class="grid grid-cols-3 gap-x-3 gap-y-2 border border-gray-400 p-2 bg-gray-50/50 items-center">
-                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="skart_shipment_type" value="1" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0" checked><span class="text-xs font-medium text-gray-700 whitespace-nowrap">Parcel / Sample</span></label>
-                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="skart_shipment_type" value="4" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">Commercial</span></label>
-                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="skart_shipment_type" value="5" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">Cargo Commercial</span></label>
-                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="skart_shipment_type" value="6" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">E-commerce</span></label>
-                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="skart_shipment_type" value="7" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">CSB V</span></label>
-                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="skart_shipment_type" value="8" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">Fair &amp; Exhibition</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="intl_shipment_type" value="1" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0" checked><span class="text-xs font-medium text-gray-700 whitespace-nowrap">Parcel / Sample</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="intl_shipment_type" value="4" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">Commercial</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="intl_shipment_type" value="5" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">Cargo Commercial</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="intl_shipment_type" value="6" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">E-commerce</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="intl_shipment_type" value="7" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">CSB V</span></label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="intl_shipment_type" value="8" class="h-4 w-4 text-blue-600 border-gray-300 rounded shrink-0"><span class="text-xs font-medium text-gray-700 whitespace-nowrap">Fair &amp; Exhibition</span></label>
                         </div>
 
                         <!-- Consignment Details Grid — hidden on mobile, use popup -->
@@ -686,6 +686,9 @@
                                     <tr class="divide-x divide-gray-300">
                                         <td class="px-2 py-1 font-medium text-gray-600 bg-gray-50">ORIGIN_CITY</td>
                                         <td id="display_origin_city" class="px-2 py-1">---</td>
+                                        <td class="px-2 py-1 font-medium text-gray-600 bg-gray-50">ORIGIN_COUNTRY</td>
+                                        <td id="display_origin_country" class="px-2 py-1">---</td>
+                                        <td id="display_origin_country_code" class="hidden">---</td>
                                         <td class="px-2 py-1 font-medium text-gray-600 bg-gray-50">ORIGIN_PINCODE</td>
                                         <td id="display_origin_pincode" class="px-2 py-1">---</td>
                                     </tr>

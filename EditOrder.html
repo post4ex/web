@@ -411,8 +411,36 @@
 
     <div id="header-placeholder" style="min-height:56px"><div class="animate-pulse bg-gray-200 h-14 w-full"></div></div>
 
-    <main class="flex-grow p-1">
-        <div class="container mx-auto bg-white flex flex-col border border-gray-400">
+    <main class="flex-grow split-view">
+        <aside id="editOrdersListPane">
+            <div class="sv-pane-header">
+                <div class="flex items-center gap-2 mb-3">
+                    <h2 class="text-xl font-bold text-gray-800 flex-1">Edit Order</h2>
+                    <button id="editNewOrderBtn" type="button" class="btn-ghost btn-sm">+ Add</button>
+                </div>
+                <div class="flex gap-2">
+                    <div class="relative flex-1">
+                        <input id="editOrdersSearch" type="text" placeholder="Search AWB, Ref, Invoice, Client..." class="form-input w-full text-sm pr-7">
+                        <button id="editClearSearchBtn" type="button" title="Clear search & filters" aria-label="Clear search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    <button id="editFilterToggleBtn" type="button" class="p-2 bg-gray-100 text-gray-700 rounded-md hover:bg-gray-200 shrink-0" title="Filters">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                    </button>
+                </div>
+                <div id="editOrdersErr" class="hidden mt-2 p-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded"></div>
+            </div>
+            <div class="sv-pane-body">
+                <p id="editOrdersListMsg" class="text-gray-600 p-4 text-center">Loading orders...</p>
+                <ul id="editOrdersList"></ul>
+            </div>
+        </aside>
+        <div id="editOrderRightPane" class="flex-1 min-w-0 p-1 overflow-y-auto">
+            <div id="editOrderEmptyState" class="h-full min-h-[260px] flex items-center justify-center">
+                <p class="text-gray-400 text-lg">Select an order to edit.</p>
+            </div>
+            <div id="editOrderMainContainer" class="hidden container mx-auto bg-white flex flex-col border border-gray-400">
 
             <!-- Top Row -->
             <div class="flex flex-col md:flex-row border-b border-gray-400">
@@ -661,6 +689,9 @@
                                     <tr class="divide-x divide-gray-300">
                                         <td class="px-2 py-1 font-medium text-gray-600 bg-gray-50">ORIGIN_CITY</td>
                                         <td id="display_origin_city" class="px-2 py-1">---</td>
+                                        <td class="px-2 py-1 font-medium text-gray-600 bg-gray-50">ORIGIN_COUNTRY</td>
+                                        <td id="display_origin_country" class="px-2 py-1">---</td>
+                                        <td id="display_origin_country_code" class="hidden">---</td>
                                         <td class="px-2 py-1 font-medium text-gray-600 bg-gray-50">ORIGIN_PINCODE</td>
                                         <td id="display_origin_pincode" class="px-2 py-1">---</td>
                                     </tr>
@@ -879,11 +910,46 @@
             </div>
 
         </div>
-
-
+        </div>
     </main>
     
     <div id="footer-placeholder" class="mt-auto" style="min-height:26px"><div class="animate-pulse bg-gray-200 h-7 w-full"></div></div>
+
+    <!-- Edit Orders Filter Modal -->
+    <div id="editFilterModal" class="fixed inset-0 z-50 hidden bg-black bg-opacity-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-md p-6 space-y-4">
+            <div class="flex justify-between items-center">
+                <h2 class="text-xl font-semibold text-gray-800">Filter Orders</h2>
+                <button id="close-edit-filter-modal" type="button" class="text-gray-400 hover:text-gray-700 text-lg font-bold" aria-label="Close">✕</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="edit-filter-start-date" class="block text-sm font-medium text-gray-700">Start Date</label>
+                    <input type="date" id="edit-filter-start-date" class="form-input mt-1 block w-full text-sm">
+                </div>
+                <div>
+                    <label for="edit-filter-end-date" class="block text-sm font-medium text-gray-700">End Date</label>
+                    <input type="date" id="edit-filter-end-date" class="form-input mt-1 block w-full text-sm">
+                </div>
+                <div>
+                    <label for="edit-filter-branch" class="block text-sm font-medium text-gray-700">Branch</label>
+                    <select id="edit-filter-branch" class="form-input mt-1 block w-full text-sm"><option value="">All</option></select>
+                </div>
+                <div>
+                    <label for="edit-filter-code" class="block text-sm font-medium text-gray-700">Code</label>
+                    <select id="edit-filter-code" class="form-input mt-1 block w-full text-sm"><option value="">All</option></select>
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="edit-filter-carrier" class="block text-sm font-medium text-gray-700">Carrier</label>
+                    <select id="edit-filter-carrier" class="form-input mt-1 block w-full text-sm"><option value="">All</option></select>
+                </div>
+            </div>
+            <div class="flex justify-end gap-4 pt-4 border-t">
+                <button id="edit-reset-filters" type="button" class="btn-ghost">Reset</button>
+                <button id="edit-apply-filters" type="button" class="btn">Apply Filters</button>
+            </div>
+        </div>
+    </div>
 
     <!-- Add Contact Modal -->
     <div id="addContactModal" class="fixed inset-0 z-50 hidden">

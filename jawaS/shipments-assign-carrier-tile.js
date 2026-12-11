@@ -165,13 +165,11 @@ function initAssignCarrierTile(data) {
         referenceInput.value = shipment.REFERENCE || '';
         const orderDateEl    = document.getElementById('ac-order-date');
         const transitDateEl  = document.getElementById('ac-transit-date');
-        const dynaAwbEl      = document.getElementById('ac-dyna-awb');
 
         if (orderDateEl)   orderDateEl.value   = fmtDate(shipment.ORDER_DATE, 'input');
         if (transitDateEl) transitDateEl.value = shipment.TRANSIT_DATE && shipment.TRANSIT_DATE !== 0 ? fmtDate(shipment.TRANSIT_DATE, 'input') : '';
         carrierSelect.value = shipment.CARRIER    || '';
         awbInput.value      = shipment.AWB_NUMBER || '';
-        if (dynaAwbEl)     dynaAwbEl.value     = shipment.DYNA_AWB   || '';
 
         // Clear validation state on new selection
         _markFieldInvalid(carrierSelect, carrierErrorEl, true);
@@ -312,7 +310,6 @@ function initAssignCarrierTile(data) {
                 { name: 'TRANSIT_DATE', el: document.getElementById('ac-transit-date') },
                 { name: 'CARRIER',      el: carrierSelect },
                 { name: 'AWB_NUMBER',   el: awbInput },
-                { name: 'DYNA_AWB',     el: document.getElementById('ac-dyna-awb') },
             ];
             fieldNames.forEach(({ name, el }) => {
                 if (!el || !el.value) return;
@@ -323,6 +320,12 @@ function initAssignCarrierTile(data) {
                     fields[name] = el.value;
                 }
             });
+            fields.notify = {
+                consignor: !!document.getElementById('ac-opt-consignor')?.checked,
+                consignee: !!document.getElementById('ac-opt-consignee')?.checked,
+                client:    document.getElementById('ac-opt-client') ? !!document.getElementById('ac-opt-client').checked : true,
+                groups:    document.getElementById('ac-opt-groups') ? !!document.getElementById('ac-opt-groups').checked : true,
+            };
 
             try {
                 await updateOrder(reference, fields);
