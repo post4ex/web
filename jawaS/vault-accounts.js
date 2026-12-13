@@ -207,10 +207,10 @@ const VaultAccounts = (() => {
         const headerRow = document.createElement('div');
         headerRow.className = 'flex items-center justify-between gap-1 pb-2 border-b border-gray-200';
         headerRow.innerHTML = `
-            <div class="flex items-center gap-1">
-                <button type="button" class="tab-btn px-2.5 py-1 text-xs font-semibold rounded-md ${_activeTab === 'ALL' ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}" data-tab="ALL">All (${_allAccounts.length})</button>
-                <button type="button" class="tab-btn px-2.5 py-1 text-xs font-semibold rounded-md ${_activeTab === 'BANKS' ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}" data-tab="BANKS">Banks (${_bankAccounts.length})</button>
-                <button type="button" class="tab-btn px-2.5 py-1 text-xs font-semibold rounded-md ${_activeTab === 'CASH' ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}" data-tab="CASH">Cash (${_cashAccounts.length})</button>
+            <div class="toggle-group">
+                <button type="button" class="tab-btn toggle-btn ${_activeTab === 'ALL' ? 'active' : ''}" data-tab="ALL">All (${_allAccounts.length})</button>
+                <button type="button" class="tab-btn toggle-btn ${_activeTab === 'BANKS' ? 'active' : ''}" data-tab="BANKS">Banks (${_bankAccounts.length})</button>
+                <button type="button" class="tab-btn toggle-btn ${_activeTab === 'CASH' ? 'active' : ''}" data-tab="CASH">Cash (${_cashAccounts.length})</button>
             </div>
             <button type="button" id="btnAddBankModal" class="btn btn-sm btn-secondary text-xs px-2 py-1 flex items-center gap-1 font-medium text-gray-700" title="Add New Bank Account">
                 <i class="fa-solid fa-plus text-blue-600"></i> New Bank

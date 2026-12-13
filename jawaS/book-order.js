@@ -62,7 +62,15 @@ document.addEventListener('DOMContentLoaded', () => {
         originCountry: (selectedContacts.sender?.COUNTRY || '').trim(),
         originCountryCode: /^[A-Z]{2}$/.test(String(selectedContacts.sender?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.sender.ZONE).trim().toUpperCase() : '',
         bookingType: '',
-        shipmentType: '',
+        shipmentType: (() => {
+            const isDoxChecked = !!document.getElementById('payment_global')?.checked;
+            const doxProd = consignmentProducts.find(p => String(p?.type || '').toUpperCase() === 'DOX');
+            if (isDoxChecked || doxProd) {
+                const env = String(doxProd?.docNo || '').trim().toUpperCase();
+                return env ? `DOX/${env}` : 'DOX';
+            }
+            return 'NONDOX';
+        })(),
     });
 
     // Show COST + info icon column ONLY for Manager+
@@ -582,9 +590,14 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('display_tat').textContent = (selectedContacts.receiver && selectedModeText && selectedContacts.receiver[tatColumnName]) || '---';
         document.getElementById('display_mode').textContent = transportTypeSelect.value || '---';
         document.getElementById('display_zone').textContent = selectedContacts.receiver?.ZONE || '---';
-        ['global', 'cod', 'topay', 'fov'].forEach(type => {
+        ['cod', 'topay', 'fov'].forEach(type => {
             document.getElementById(`display_${type}`).textContent = document.getElementById(`payment_${type}`).checked ? 'Yes' : 'No';
         });
+        const isAnyGlobal = (typeof isInternationalDestination === 'function') && (
+            isInternationalDestination(selectedContacts.receiver, destPincodeInput?.value) ||
+            isInternationalDestination(selectedContacts.sender, originPincodeInput?.value)
+        );
+        document.getElementById('display_global').textContent = isAnyGlobal ? 'Yes' : 'No';
         document.getElementById('display_code').textContent = selectedCustomerDetails.CODE || '---';
         document.getElementById('display_user_name').textContent = getUser().NAME || '---';
         document.getElementById('display_branch').textContent = selectedCustomerDetails.BRANCH || '---';

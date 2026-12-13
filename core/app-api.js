@@ -70,7 +70,7 @@ async function callApi(endpoint, payload = {}, method = 'POST', timeoutMs = 3000
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-    const options = { method, headers, signal: controller.signal };
+    const options = { method, headers, signal: controller.signal, cache: 'no-store' };
     if (method !== 'GET') options.body = JSON.stringify(payload);
 
     if (!endpoint.startsWith('/api/')) throw new Error('Invalid endpoint');
@@ -326,6 +326,59 @@ const _FETCHABLE_SHEETS = new Set([
         }
     }
 }
+
+// Local-vs-server parity audit (mirrors REACT/core/reconcile.js):
+// Compares local IndexedDB counts with /api/sync/counts and replaces any
+// mismatched collection via /api/getData so missed deltas/deletes heal
+// automatically without requiring logout/login.
+const _RECONCILE_COLLECTIONS = [
+    'ORDERS', 'B2B', 'B2B2C', 'RATES', 'STAFF', 'ATTENDANCE',
+    'BRANCHES', 'MODES', 'CARRIERS', 'MULTIBOX', 'PRODUCTS',
+    'UPLOADS', 'HOLIDAYS', 'SHIPMENTS'
+];
+window._auditInProgress = false;
+
+async function auditAndReconcile() {
+    if (!isLoggedIn() || !window.appDB || !window.appDB.db || window._syncInProgress || window._auditInProgress) {
+        return { ok: false, mismatches: [] };
+    }
+    window._auditInProgress = true;
+    try {
+        const countJson = await callApi('/api/sync/counts', {}, 'GET');
+        const serverCounts = countJson?.counts || {};
+        const mismatches = [];
+
+        for (const col of _RECONCILE_COLLECTIONS) {
+            if (!(col in serverCounts)) continue;
+            const localCount = await window.appDB.count(col);
+            const serverCount = Number(serverCounts[col] || 0);
+            if (localCount !== serverCount) mismatches.push(col);
+        }
+
+        if (mismatches.length > 0) {
+            console.log('[auditAndReconcile] mismatches:', mismatches);
+        }
+
+        for (const col of mismatches) {
+            const json = await callApi(`/api/getData?collection=${encodeURIComponent(col)}`, {}, 'GET');
+            if (json?.status === 'success' && json.data) {
+                await window.appDB.clearSheet(col);
+                await window.appDB.putSheet(col, json.data);
+            }
+        }
+
+        if (mismatches.length > 0 && typeof _scheduleRefresh === 'function') {
+            _scheduleRefresh();
+        }
+        return { ok: true, mismatches };
+    } catch (e) {
+        console.warn('[auditAndReconcile] failed:', e?.message || e);
+        return { ok: false, mismatches: [] };
+    } finally {
+        window._auditInProgress = false;
+    }
+}
+window.auditAndReconcile = auditAndReconcile;
 
 function _showRetryBanner(msg) {
     document.getElementById('sync-retry-banner')?.remove();

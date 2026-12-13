@@ -16,6 +16,7 @@ let productMap    = new Map();
 let uploadsMap    = new Map();
 let selectedOrder   = null;
 let currentUploadType = null;
+let selectedUploadTypes = new Set();
 
 // Stubs for uploader-camera.js compatibility (order-matching not used)
 const filterAndRenderOrders = () => {};
@@ -61,13 +62,32 @@ function _buildUploaderModalHTML() {
                 </button>
             </div>
             <div class="p-3 sm:p-5">
+                <!-- Notification Audience Checkboxes (same look/defaults as Assign Global) -->
+                <div id="notify-options-strip" style="width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:12px;row-gap:8px;border:1px solid #d1d5db;border-radius:4px;padding:8px;background-color:#fff;box-sizing:border-box;margin-bottom:12px;">
+                    <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;cursor:pointer;">
+                        <input id="mu-opt-consignor" type="checkbox" style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
+                        <span style="font-size:0.875rem;color:#374151;white-space:nowrap;">Consignor</span>
+                    </label>
+                    <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;cursor:pointer;">
+                        <input id="mu-opt-consignee" type="checkbox" style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
+                        <span style="font-size:0.875rem;color:#374151;white-space:nowrap;">Consignee</span>
+                    </label>
+                    <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;cursor:pointer;">
+                        <input id="mu-opt-client" type="checkbox" checked style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
+                        <span style="font-size:0.875rem;color:#374151;white-space:nowrap;">Client</span>
+                    </label>
+                    <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;cursor:pointer;">
+                        <input id="mu-opt-groups" type="checkbox" checked style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
+                        <span style="font-size:0.875rem;color:#374151;white-space:nowrap;">Groups</span>
+                    </label>
+                </div>
                 <div id="main-controls-strip" style="width:100%;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;padding:8px;background-color:#e9ecef;box-sizing:border-box;">
-                    <div class="upload-type-strip" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;">
-                        <button class="btn-danger" data-type="POD">POD</button>
-                        <button class="btn-danger" data-type="Reciept">Reciept</button>
-                        <button class="btn-danger" data-type="KYC">KYC</button>
-                        <button class="btn-danger" data-type="Product">Product</button>
-                        <button class="btn-danger" data-type="MultiBox">MultiBox</button>
+                    <div class="upload-type-strip toggle-group" style="flex-wrap:wrap;justify-content:center;">
+                        <button class="toggle-btn" data-type="POD">POD</button>
+                        <button class="toggle-btn" data-type="Reciept">Reciept</button>
+                        <button class="toggle-btn" data-type="KYC">KYC</button>
+                        <button class="toggle-btn" data-type="Product">Product</button>
+                        <button class="toggle-btn" data-type="MultiBox">MultiBox</button>
                     </div>
                     <div style="width:1px;height:28px;background-color:#ced4da;"></div>
                     <div class="button-group" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;">
@@ -470,33 +490,12 @@ function renderDynamicInputs() {
     const tbody = document.createElement('tbody');
 
     const restricted = _getRestrictedTypes();
-    if (currentUploadType === null) {
-        if (!restricted.includes('POD')) renderPodRow(tbody, orderDetails);
-        if (!restricted.includes('Reciept')) renderReceiptRow(tbody, orderDetails);
-        if (!restricted.includes('KYC')) renderKycRows(tbody, orderDetails);
-        if (!restricted.includes('Product')) renderProductRows(tbody, orderDetails);
-        if (!restricted.includes('MultiBox')) renderMultiBoxRow(tbody, orderDetails);
-    } else {
-        switch (currentUploadType) {
-            case 'POD':
-                if (!restricted.includes('POD')) renderPodRow(tbody, orderDetails);
-                break;
-            case 'Reciept':
-                if (!restricted.includes('Reciept')) renderReceiptRow(tbody, orderDetails);
-                break;
-            case 'KYC':
-                if (!restricted.includes('KYC')) renderKycRows(tbody, orderDetails);
-                break;
-            case 'Product':
-                if (!restricted.includes('Product')) renderProductRows(tbody, orderDetails);
-                break;
-            case 'MultiBox':
-                if (!restricted.includes('MultiBox')) renderMultiBoxRow(tbody, orderDetails);
-                break;
-            default:
-                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:15px;color:#888;">Input logic for "${currentUploadType}" not defined.</td></tr>`;
-        }
-    }
+    const showAll = selectedUploadTypes.size === 0;
+    if ((showAll || selectedUploadTypes.has('POD')) && !restricted.includes('POD')) renderPodRow(tbody, orderDetails);
+    if ((showAll || selectedUploadTypes.has('Reciept')) && !restricted.includes('Reciept')) renderReceiptRow(tbody, orderDetails);
+    if ((showAll || selectedUploadTypes.has('KYC')) && !restricted.includes('KYC')) renderKycRows(tbody, orderDetails);
+    if ((showAll || selectedUploadTypes.has('Product')) && !restricted.includes('Product')) renderProductRows(tbody, orderDetails);
+    if ((showAll || selectedUploadTypes.has('MultiBox')) && !restricted.includes('MultiBox')) renderMultiBoxRow(tbody, orderDetails);
 
     table.innerHTML = tableHead;
     table.appendChild(tbody);
@@ -571,20 +570,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // Data listeners
     initializeV1DataListeners();
 
-    // --- Upload Type Strip ---
+    // --- Upload Type Strip (Multi-select) ---
     uploadTypeStrip.addEventListener('click', (e) => {
-        if (e.target.classList.contains('btn-danger') && e.target.dataset.type) {
-            const selectedType = e.target.dataset.type;
-            if (e.target.classList.contains('active')) {
-                e.target.classList.remove('active');
-                currentUploadType = null;
-            } else {
-                uploadTypeStrip.querySelector('.active')?.classList.remove('active');
-                e.target.classList.add('active');
-                currentUploadType = selectedType;
-            }
-            if (selectedOrder) renderDynamicInputs();
+        const btn = e.target.closest('.toggle-btn[data-type]');
+        if (!btn) return;
+        const selectedType = btn.dataset.type;
+        if (btn.classList.contains('active')) {
+            btn.classList.remove('active');
+            selectedUploadTypes.delete(selectedType);
+        } else {
+            btn.classList.add('active');
+            selectedUploadTypes.add(selectedType);
         }
+        currentUploadType = selectedUploadTypes.size === 1 ? Array.from(selectedUploadTypes)[0] : null;
+        if (selectedOrder) renderDynamicInputs();
     });
 
     // --- Camera ---
@@ -1041,6 +1040,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 contentType = 'application/pdf';
             }
             const payload = buildUploadPayload(rowData, fileData, contentType);
+            // WhatsApp audience strip at the top of the modal — backend gates
+            // every upload WA target on this payload (config defaults if absent).
+            payload.notify = {
+                consignor: !!document.getElementById('mu-opt-consignor')?.checked,
+                consignee: !!document.getElementById('mu-opt-consignee')?.checked,
+                client:    document.getElementById('mu-opt-client') ? !!document.getElementById('mu-opt-client').checked : true,
+                groups:    document.getElementById('mu-opt-groups') ? !!document.getElementById('mu-opt-groups').checked : true,
+            };
             try {
                 const result = await submitUpload(payload);
                 successCount++;
@@ -1104,11 +1111,15 @@ window.miniUploader = {
         } else {
             updateStatus(`Order ${ref} not found in local data.`, true);
         }
-        // Hide type buttons from both hiddenTypes and RBAC restrictions
+        // Hide type buttons from both hiddenTypes and RBAC restrictions (and restore non-hidden ones)
         const allHidden = [...new Set([...hiddenTypes, ...rbacRestrictedTypes])];
-        allHidden.forEach(type => {
-            const btn = uploadTypeStrip?.querySelector(`button[data-type="${type}"]`);
-            if (btn) btn.style.display = 'none';
+        uploadTypeStrip?.querySelectorAll('button[data-type]').forEach(btn => {
+            const isHidden = allHidden.includes(btn.dataset.type);
+            btn.style.display = isHidden ? 'none' : '';
+            if (isHidden) {
+                btn.classList.remove('active');
+                selectedUploadTypes.delete(btn.dataset.type);
+            }
         });
         const modal = document.getElementById('uploaderModal');
         if (modal) modal.classList.remove('hidden');
@@ -1150,6 +1161,9 @@ get effectiveHiddenTypes() { return [...new Set([...hiddenTypes, ...rbacRestrict
         }
         selectedOrder = null;
         this.currentRef = null;
+        selectedUploadTypes.clear();
+        currentUploadType = null;
+        uploadTypeStrip?.querySelectorAll('.toggle-btn.active').forEach(b => b.classList.remove('active'));
         if (tableBody) tableBody.innerHTML = '';
         if (dynamicInputArea) {
             dynamicInputArea.innerHTML = '<div class="placeholder" style="padding:20px;text-align:center;color:#888;font-style:italic;">Waiting for reference...</div>';

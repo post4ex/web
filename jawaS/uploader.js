@@ -1420,6 +1420,14 @@ for (let i = 0; i < rows.length; i++) {
     }
 
     const payload = buildUploadPayload(rowData, fileData, contentType);
+    // WhatsApp audience strip under the action buttons — backend gates
+    // every upload WA target on this payload (config defaults if absent).
+    payload.notify = {
+        consignor: !!document.getElementById('up-opt-consignor')?.checked,
+        consignee: !!document.getElementById('up-opt-consignee')?.checked,
+        client:    document.getElementById('up-opt-client') ? !!document.getElementById('up-opt-client').checked : true,
+        groups:    document.getElementById('up-opt-groups') ? !!document.getElementById('up-opt-groups').checked : true,
+    };
 
     try {
         const result = await submitUpload(payload);

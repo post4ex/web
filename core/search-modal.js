@@ -40,7 +40,7 @@ function _injectModal() {
         const s = document.createElement('style');
         s.id = 'sm-style';
         s.textContent = `
-            .sm-tabs-group { display:flex; gap:0.25rem; flex-shrink:0; }
+            .sm-tabs-group { flex-shrink:0; }
             @media (max-width:640px) {
                 .sm-tabs-group { width:100%; }
                 .sm-tabs-group .sm-tab { flex:1; }
@@ -77,10 +77,10 @@ function _injectModal() {
             <!-- Row 1: Track controls -->
             <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
                 ${showTabs ? `
-                <div class="sm-tabs-group" role="group" aria-label="Tracking mode">
-                    <button class="btn btn-sm sm-tab btn-active" data-mode="default">Default</button>
-                    ${canLive   ? `<button class="btn btn-sm sm-tab" data-mode="live">Live</button>`     : ''}
-                    ${canCustom ? `<button class="btn btn-sm sm-tab" data-mode="custom">Custom</button>` : ''}
+                <div class="toggle-group sm-tabs-group" role="group" aria-label="Tracking mode">
+                    <button class="toggle-btn sm-tab active" data-mode="default">Default</button>
+                    ${canLive   ? `<button class="toggle-btn sm-tab" data-mode="live">Live</button>`     : ''}
+                    ${canCustom ? `<button class="toggle-btn sm-tab" data-mode="custom">Custom</button>` : ''}
                 </div>` : ''}
                 <div id="sm-carrier-wrap" style="display:none;">
                     <select id="sm-carrier-sel" aria-label="Select carrier" style="width:100%;padding:0.55rem 0.75rem;border:1px solid #e2e8f0;border-radius:0.5rem;font-size:0.78rem;color:#374151;background:#fff;outline:none;min-width:130px;">
@@ -190,9 +190,9 @@ function _setMode(mode) {
     _currentMode = mode;
     document.querySelectorAll('.sm-tab').forEach(t => {
         if (t.dataset.mode === mode) {
-            t.classList.add('btn-active');
+            t.classList.add('active');
         } else {
-            t.classList.remove('btn-active');
+            t.classList.remove('active');
         }
     });
     const carrierWrap = document.getElementById('sm-carrier-wrap');

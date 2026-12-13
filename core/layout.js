@@ -590,29 +590,44 @@ window.addEventListener('pagehide', () => {
     }
 });
 
-// online / visibilitychange / focus / pageshow recovery
-window.addEventListener('online', async () => {
+// Unified resume catch-up (debounced 2s across focus/pageshow/visibilitychange/online)
+// Mirrors REACT App.js foreground resume: pullDeltaSince + auditAndReconcile + SSE check.
+let _lastResumeSyncAt = 0;
+async function _runResumeSync(force = false) {
     if (!isLoggedIn()) return;
+    const now = Date.now();
+    if (!force && (now - _lastResumeSyncAt) < 2000) return;
+    _lastResumeSyncAt = now;
+
     const lastStamp = window.appDB ? await window.appDB.getLastEventStamp().catch(() => 0) : 0;
-    console.log('[online] pullDeltaSince:', lastStamp, 'openSSE');
-    if (lastStamp && lastStamp > 0) pullDeltaSince(lastStamp).catch(() => {});
-    openSSE();
+    if (lastStamp && lastStamp > 0) {
+        pullDeltaSince(lastStamp).catch(() => {});
+    }
+    if (typeof auditAndReconcile === 'function') {
+        auditAndReconcile().catch(() => {});
+    }
+    const sseStale = !_sseConnectedOnce || !window._sseConnected || (now - (window._lastEventTime || window._lastHeartbeat || 0)) > 30000;
+    if (force || sseStale) {
+        openSSE();
+    }
+}
+
+// online / visibilitychange / focus / pageshow recovery
+window.addEventListener('online', () => {
+    console.log('[online] _runResumeSync + openSSE');
+    _runResumeSync(true);
 });
 
 // Focus and page-show instant catch-up (covers laptop lid open, tab focus, navigation back)
-window.addEventListener('focus', async () => {
-    if (!isLoggedIn()) return;
-    const lastStamp = window.appDB ? await window.appDB.getLastEventStamp().catch(() => 0) : 0;
-    if (lastStamp && lastStamp > 0) pullDeltaSince(lastStamp).catch(() => {});
+window.addEventListener('focus', () => {
+    _runResumeSync(false);
 });
 
-window.addEventListener('pageshow', async () => {
-    if (!isLoggedIn()) return;
-    const lastStamp = window.appDB ? await window.appDB.getLastEventStamp().catch(() => 0) : 0;
-    if (lastStamp && lastStamp > 0) pullDeltaSince(lastStamp).catch(() => {});
+window.addEventListener('pageshow', () => {
+    _runResumeSync(false);
 });
 
-document.addEventListener('visibilitychange', async () => {
+document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !isLoggedIn()) return;
     initGeoCapture(); // Auto-refresh location if user has moved
 
@@ -622,16 +637,8 @@ document.addEventListener('visibilitychange', async () => {
         _scheduleRefresh();
     }
 
-    // 2. Fetch actual last recorded mutation timestamp from IndexedDB to catch up any missed sleep events
-    const lastStamp = window.appDB ? await window.appDB.getLastEventStamp().catch(() => 0) : 0;
-    const sseStale = !_sseConnectedOnce || !window._sseConnected || (Date.now() - (window._lastHeartbeat || 0)) > 30000;
-    
-    if (lastStamp && lastStamp > 0) {
-        pullDeltaSince(lastStamp).catch(() => {});
-    }
-    if (sseStale) {
-        openSSE();
-    }
+    // 2. Catch up missed deltas, audit collection counts, and revive stale SSE
+    _runResumeSync(false);
 });
 
 // W3C Periodic Background Sync registration (Chrome on Android, Windows, Chromebooks)
@@ -656,6 +663,9 @@ else window.addEventListener('load', registerPeriodicBackgroundSync);
 setInterval(() => {
     if (document.hidden || !isLoggedIn()) return;
     initGeoCapture(); // Auto-refresh location coordinates as user travels
+    if (typeof auditAndReconcile === 'function') {
+        auditAndReconcile().catch(() => {});
+    }
     if (window._sseConnected && window._lastEventTime && (Date.now() - window._lastEventTime) < 60000) return;
     const since = window._lastEventTime ?? window._idbLastStamp;
     console.log('[5min-tick] pullDeltaSince:', since);
@@ -866,6 +876,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                 pullDeltaSince(window._idbLastStamp).catch(() => {});
             } else if (typeof loadNotificationsFromStorage === 'function') {
                 loadNotificationsFromStorage();
+            }
+            if (typeof auditAndReconcile === 'function') {
+                auditAndReconcile().catch(() => {});
             }
             
             // Trigger stream verification in background to sync any updates

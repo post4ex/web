@@ -349,3 +349,184 @@ function initAssignCarrierTile(data) {
         });
     }
 }
+
+// Per-order Assign Carrier popup modal (for Shipment Details across all shipment tiles)
+window.openAssignCarrierModal = function(order) {
+    if (!order || !order.REFERENCE) return;
+
+    let modal = document.getElementById('acPopupModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'acPopupModal';
+        modal.className = 'modal-overlay hidden';
+        modal.innerHTML = `
+            <div class="modal-content max-w-lg w-full space-y-4">
+                <div class="flex justify-between items-center border-b border-gray-200 pb-3 gap-2">
+                    <div class="toggle-group">
+                        <button id="acp-tab-carrier" type="button" class="toggle-btn active">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
+                            <span>Assign Carrier</span>
+                        </button>
+                        <button id="acp-tab-global" type="button" class="toggle-btn hidden">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18z"/><path stroke-linecap="round" stroke-linejoin="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 010 18M12 3a14.5 14.5 0 000 18"/></svg>
+                            <span>Assign Global</span>
+                        </button>
+                    </div>
+                    <button id="acp-close" type="button" class="btn-close" aria-label="Close">✕</button>
+                </div>
+                <div id="acp-pane-carrier">
+                <form id="acp-form" class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-evenly sm:justify-between gap-x-3 gap-y-2 border border-gray-300 p-2 rounded">
+                        <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                            <input id="acp-opt-consignor" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded">
+                            <span class="text-sm text-gray-700 whitespace-nowrap">Consignor</span>
+                        </label>
+                        <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                            <input id="acp-opt-consignee" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded">
+                            <span class="text-sm text-gray-700 whitespace-nowrap">Consignee</span>
+                        </label>
+                        <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                            <input id="acp-opt-client" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded" checked>
+                            <span class="text-sm text-gray-700 whitespace-nowrap">Client</span>
+                        </label>
+                        <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                            <input id="acp-opt-groups" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded" checked>
+                            <span class="text-sm text-gray-700 whitespace-nowrap">Groups</span>
+                        </label>
+                    </div>
+                    <div>
+                        <label class="text-xs font-medium text-gray-700">Reference ID</label>
+                        <input type="text" id="acp-reference" readonly class="mt-1 form-input bg-gray-100 text-sm">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-xs font-medium text-gray-700">Carrier <span class="text-red-500">*</span></label>
+                            <select id="acp-carrier" class="mt-1 form-input bg-white text-sm" required>
+                                <option value="">Select a carrier</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-gray-700">AWB Number <span class="text-red-500">*</span></label>
+                            <input type="text" id="acp-awb" class="mt-1 form-input text-sm" placeholder="AWB number" required>
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-gray-700">Order Date</label>
+                            <input type="date" id="acp-order-date" class="mt-1 form-input text-sm">
+                        </div>
+                        <div>
+                            <label class="text-xs font-medium text-gray-700">Transit Date</label>
+                            <input type="date" id="acp-transit-date" class="mt-1 form-input text-sm">
+                        </div>
+                    </div>
+                    <button type="submit" id="acp-submit-btn" class="btn w-full flex justify-center items-center disabled:opacity-45">
+                        <span id="acp-btn-text">Update Order</span>
+                    </button>
+                </form>
+                <div id="acp-response" class="hidden mt-3 p-3 text-sm rounded-md"></div>
+                </div>
+                <div id="acp-pane-global" class="hidden"></div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        const close = () => modal.classList.add('hidden');
+        modal.querySelector('#acp-close')?.addEventListener('click', close);
+        modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+
+        const switchTab = (tab) => {
+            const isGlob = tab === 'global';
+            const cTab = modal.querySelector('#acp-tab-carrier');
+            const gTab = modal.querySelector('#acp-tab-global');
+            const cPane = modal.querySelector('#acp-pane-carrier');
+            const gPane = modal.querySelector('#acp-pane-global');
+            cTab?.classList.toggle('active', !isGlob);
+            if (gTab && !gTab.classList.contains('hidden')) gTab.classList.toggle('active', isGlob);
+            cPane?.classList.toggle('hidden', isGlob);
+            gPane?.classList.toggle('hidden', !isGlob);
+        };
+        modal._switchTab = switchTab;
+        modal.querySelector('#acp-tab-carrier')?.addEventListener('click', () => switchTab('carrier'));
+        modal.querySelector('#acp-tab-global')?.addEventListener('click', () => {
+            switchTab('global');
+            if (modal._currentOrder && typeof window.mountAssignGlobalForm === 'function') {
+                window.mountAssignGlobalForm(modal.querySelector('#acp-pane-global'), modal._currentOrder, {
+                    onBooked: () => setTimeout(() => modal.classList.add('hidden'), 800),
+                });
+            }
+        });
+
+        modal.querySelector('#acp-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const submitBtn = modal.querySelector('#acp-submit-btn');
+            const btnText   = modal.querySelector('#acp-btn-text');
+            const respEl    = modal.querySelector('#acp-response');
+            const ref       = modal.querySelector('#acp-reference')?.value || '';
+            const carrier   = modal.querySelector('#acp-carrier')?.value || '';
+            const awb       = (modal.querySelector('#acp-awb')?.value || '').trim();
+            if (!carrier || !awb) {
+                respEl.textContent = 'Carrier and AWB Number are required.';
+                respEl.className = 'p-3 text-sm rounded-md bg-red-100 text-red-800';
+                respEl.classList.remove('hidden');
+                return;
+            }
+            const fields = { CARRIER: carrier, AWB_NUMBER: awb };
+            const od = modal.querySelector('#acp-order-date')?.value;
+            const td = modal.querySelector('#acp-transit-date')?.value;
+            if (od) { const ms = toUnix(od); if (ms) fields.ORDER_DATE = ms; }
+            if (td) { const ms = toUnix(td); if (ms) fields.TRANSIT_DATE = ms; }
+            fields.notify = {
+                consignor: !!modal.querySelector('#acp-opt-consignor')?.checked,
+                consignee: !!modal.querySelector('#acp-opt-consignee')?.checked,
+                client:    !!modal.querySelector('#acp-opt-client')?.checked,
+                groups:    !!modal.querySelector('#acp-opt-groups')?.checked,
+            };
+
+            submitBtn.disabled = true;
+            btnText.textContent = 'Updating...';
+            respEl.classList.add('hidden');
+            try {
+                await updateOrder(ref, fields);
+                respEl.textContent = 'Order updated successfully.';
+                respEl.className = 'p-3 text-sm rounded-md bg-green-100 text-green-800';
+                respEl.classList.remove('hidden');
+                setTimeout(() => modal.classList.add('hidden'), 600);
+            } catch (err) {
+                respEl.textContent = `Error: ${err.message}`;
+                respEl.className = 'p-3 text-sm rounded-md bg-red-100 text-red-800';
+                respEl.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                btnText.textContent = 'Update Order';
+            }
+        });
+    }
+
+    // Populate carrier dropdown strictly from CARRIERS data (COMPANY_CODE only)
+    const carrierSel = modal.querySelector('#acp-carrier');
+    const rawCarriers = window._lastAcData?.CARRIERS || window.appData?.CARRIERS;
+    const codes = rawCarriers
+        ? Array.from(new Set(
+            Object.values(rawCarriers).map(c => String(c?.COMPANY_CODE || '').trim()).filter(Boolean)
+          )).sort((a, b) => a.localeCompare(b))
+        : (typeof carriersDataMap !== 'undefined'
+            ? Array.from(carriersDataMap.keys()).map(k => String(k || '').trim()).filter(Boolean).sort((a, b) => a.localeCompare(b))
+            : []);
+    if (carrierSel) {
+        carrierSel.innerHTML = '<option value="">Select a carrier</option>' + codes.map(c => `<option value="${c}">${c}</option>`).join('');
+        carrierSel.value = order.CARRIER || '';
+    }
+
+    modal._currentOrder = order;
+    const isGlobal = typeof window.isGlobalShipmentOrder === 'function'
+        && window.isGlobalShipmentOrder(order, typeof b2b2cDataMap !== 'undefined' ? b2b2cDataMap : (window._lastAcData?.B2B2C || window.appData?.B2B2C));
+    const gTabBtn = modal.querySelector('#acp-tab-global');
+    if (gTabBtn) gTabBtn.classList.toggle('hidden', !isGlobal);
+    modal._switchTab?.('carrier');
+
+    modal.querySelector('#acp-reference').value    = order.REFERENCE || '';
+    modal.querySelector('#acp-awb').value          = order.AWB_NUMBER || '';
+    modal.querySelector('#acp-order-date').value   = order.ORDER_DATE ? fmtDate(order.ORDER_DATE, 'input') : '';
+    modal.querySelector('#acp-transit-date').value = (order.TRANSIT_DATE && order.TRANSIT_DATE !== 0) ? fmtDate(order.TRANSIT_DATE, 'input') : '';
+    modal.querySelector('#acp-response')?.classList.add('hidden');
+    modal.classList.remove('hidden');
+};

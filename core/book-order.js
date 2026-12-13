@@ -16,7 +16,7 @@ function isInternationalDestination(contact, destPincode, destCountry, countryCo
     if (ctry && ctry !== 'INDIA' && ctry !== 'IN') return true;
     const code = norm(countryCode);
     if (code && code !== 'IN' && code !== 'INDIA') return true;
-    if (norm(contact?.GLOBAL) === 'Y') return true;
+    if (['Y', 'YES', '1', 'TRUE'].includes(norm(contact?.GLOBAL))) return true;
     const zone = norm(contact?.ZONE);
     if (/^[A-Z]{2}$/.test(zone) && zone !== 'IN') return true;
     const pin = String(destPincode || contact?.PINCODE || '').trim();
@@ -137,7 +137,7 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
         if (globals) {
             const intlDest = isInternationalDestination(globals.receiver, orderData.DEST_PINCODE, globals.destCountry, globals.countryCode);
             const intlOrig = isInternationalDestination(globals.sender, orderData.ORIGIN_PINCODE, globals.originCountry, globals.originCountryCode);
-            if (intlDest || intlOrig) orderData.GLOBAL = 'Yes';
+            orderData.GLOBAL = (intlDest || intlOrig) ? 'Yes' : 'No';
             orderData.ORIGIN_COUNTRY = (globals.originCountry || '').trim().toUpperCase();
             const oc = (globals.originCountryCode || '').trim().toUpperCase();
             orderData.ORIGIN_COUNTRY_CODE = /^[A-Z]{2}$/.test(oc) ? oc : '';
@@ -148,10 +148,20 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
             orderData.INTL_AWB = '';
             orderData.DEST_COUNTRY      = globals.destCountry      || orderData.DEST_COUNTRY      || '';
             orderData.DEST_COUNTRY_CODE = globals.countryCode      || orderData.DEST_COUNTRY_CODE || '';
-            orderData.BOOKING_TYPE      = globals.bookingType      || orderData.BOOKING_TYPE      || '';
+            const rawBt = String(globals.bookingType || orderData.BOOKING_TYPE || '').trim().toUpperCase();
+            if (orderData.GLOBAL === 'Yes') {
+                orderData.BOOKING_TYPE = intlOrig ? 'IMPORT' : 'EXPORT';
+            } else {
+                orderData.BOOKING_TYPE = rawBt === 'REVERSE' ? 'REVERSE' : 'FORWARD';
+            }
             orderData.SHIPMENT_TYPE     = globals.shipmentType     || orderData.SHIPMENT_TYPE     || '';
+            orderData.CURRENCY          = orderData.CURRENCY       || 'INR';
         }
     } catch (_) { /* never block a booking on the GLOBAL derivation */ }
+    if (!orderData.CURRENCY) orderData.CURRENCY = 'INR';
+    const prodJoined = (consignmentProducts || []).map(p => String(p?.name || '').trim()).filter(Boolean).join(' + ');
+    const stVal = String(orderData.SHIPMENT_TYPE || '').trim();
+    orderData.EXPORT_TYPE = stVal && prodJoined ? `${stVal} (${prodJoined})` : (prodJoined || stVal);
 
     const payload = {
         order: orderData,

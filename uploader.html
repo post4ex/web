@@ -80,11 +80,15 @@
             top: 0;
             z-index: 20;
         }
-        .upload-type-strip, .button-group {
+        .button-group {
             display: flex; 
             flex-wrap: wrap; 
             gap: 8px;
             align-items: center; 
+            justify-content: center;
+        }
+        .upload-type-strip.toggle-group {
+            flex-wrap: wrap;
             justify-content: center;
         }
         .separator { 
@@ -116,17 +120,56 @@
             opacity: 0.7; 
         }
         
-        .btn-danger.active, .type-btn.active, .v1-btn.active { 
+        .btn-danger.active, .v1-btn.active { 
             background-color: #1e3a5f !important; 
             color: #ffffff !important; 
             border-color: #1e3a5f !important; 
         }
-        .btn-danger.active:hover, .type-btn.active:hover, .v1-btn.active:hover { 
+        .btn-danger.active:hover, .v1-btn.active:hover { 
             background-color: #162d4a !important; 
             color: #ffffff !important; 
             border-color: #162d4a !important; 
         }
         /* --- END V1 BANNER STYLES --- */
+
+        /* --- Notification Audience Strip (same look as Assign Global / booking) --- */
+        #notify-options-strip {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            column-gap: 12px;
+            row-gap: 8px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            padding: 8px;
+            background-color: #fff;
+            box-sizing: border-box;
+            margin: 8px 0 0;
+        }
+        #notify-options-strip label {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            flex: 1;
+            cursor: pointer;
+        }
+        #notify-options-strip input[type="checkbox"] {
+            height: 16px;
+            width: 16px;
+            margin: 0;
+            accent-color: #2563eb;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        #notify-options-strip span {
+            font-size: 0.875rem;
+            color: #374151;
+            white-space: nowrap;
+        }
+        /* --- END Notification Audience Strip --- */
         
         /* --- STYLES FOR V1 IMAGE COMPONENTS --- */
         #image-scroller-container {
@@ -844,15 +887,35 @@
             
             <!-- *** MODIFIED: Added w-full lg:w-4/5 *** -->
             <div class="left-panel w-full lg:w-4/5">
+                <!-- WhatsApp audience strip (defaults match config.py WA_*_UPLOAD_*) -->
+                <div id="notify-options-strip">
+                    <label>
+                        <input id="up-opt-consignor" type="checkbox">
+                        <span>Consignor</span>
+                    </label>
+                    <label>
+                        <input id="up-opt-consignee" type="checkbox">
+                        <span>Consignee</span>
+                    </label>
+                    <label>
+                        <input id="up-opt-client" type="checkbox" checked>
+                        <span>Client</span>
+                    </label>
+                    <label>
+                        <input id="up-opt-groups" type="checkbox" checked>
+                        <span>Groups</span>
+                    </label>
+                </div>
+
                 <!-- Main Controls Banner (from V1) -->
                 <div id="main-controls-strip">
-                    <div class="upload-type-strip">
+                    <div class="upload-type-strip toggle-group">
                         <!-- REMOVED 'active' class from POD button -->
-                        <button class="type-btn v1-btn" data-type="POD">POD</button>
-                        <button class="type-btn v1-btn" data-type="Reciept">Reciept</button>
-                        <button class="type-btn v1-btn" data-type="KYC">KYC</button>
-                        <button class="type-btn v1-btn active" data-type="Product">Product</button>
-                        <button class="type-btn v1-btn active" data-type="MultiBox">MultiBox</button>
+                        <button class="type-btn toggle-btn" data-type="POD">POD</button>
+                        <button class="type-btn toggle-btn" data-type="Reciept">Reciept</button>
+                        <button class="type-btn toggle-btn" data-type="KYC">KYC</button>
+                        <button class="type-btn toggle-btn active" data-type="Product">Product</button>
+                        <button class="type-btn toggle-btn active" data-type="MultiBox">MultiBox</button>
                     </div>
                     <div class="separator"></div>
                     <div class="button-group">

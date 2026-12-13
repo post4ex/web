@@ -364,7 +364,26 @@
                         <div id="ag-rates-box" class="hidden space-y-2"></div>
 
                         <form id="ag-form" class="space-y-4">
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Notification Audience Checkboxes (defaults match config.py WA_*_CARRIER) -->
+                            <div class="flex flex-wrap items-center justify-evenly sm:justify-between gap-x-3 gap-y-2 border border-gray-300 p-2 rounded">
+                                <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                    <input id="ag-opt-consignor" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                                    <span class="text-sm text-gray-700 whitespace-nowrap">Consignor</span>
+                                </label>
+                                <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                    <input id="ag-opt-consignee" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                                    <span class="text-sm text-gray-700 whitespace-nowrap">Consignee</span>
+                                </label>
+                                <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                    <input id="ag-opt-client" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                                    <span class="text-sm text-gray-700 whitespace-nowrap">Client</span>
+                                </label>
+                                <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
+                                    <input id="ag-opt-groups" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                                    <span class="text-sm text-gray-700 whitespace-nowrap">Groups</span>
+                                </label>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
                                 <div>
                                     <label for="ag-reference" class="text-xs font-medium text-gray-700">Reference ID</label>
                                     <input type="text" id="ag-reference" readonly class="mt-1 form-input bg-gray-100 text-sm">
@@ -394,10 +413,9 @@
                                     <label for="ag-doc-no" class="text-xs font-medium text-gray-700">Consignor Doc Number</label>
                                     <input type="text" id="ag-doc-no" class="mt-1 form-input text-sm" placeholder="PAN / Aadhaar / GSTIN">
                                 </div>
-                                <div class="sm:col-span-2">
-                                    <label for="ag-intl-awb" class="text-xs font-medium text-gray-700">Intl AWB (manual entry, optional)</label>
-                                    <input type="text" id="ag-intl-awb" class="mt-1 form-input text-sm" placeholder="Enter Intl AWB to save directly — leave blank to post">
-                                    <p id="ag-intl-awb-hint" class="text-[11px] text-gray-400 mt-1">Blank chhodne par booking post hogi. AWB bharne par sirf data save hoga, post nahi hoga.</p>
+                                <div class="sm:col-span-1">
+                                    <label for="ag-intl-awb" class="text-xs font-medium text-gray-700">Intl AWB</label>
+                                    <input type="text" id="ag-intl-awb" class="mt-1 form-input text-sm" placeholder="Optional — blank to post, filled to save only">
                                 </div>
                             </div>
 

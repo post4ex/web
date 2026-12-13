@@ -79,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
         originCountry: (selectedContacts.sender?.COUNTRY || '').trim(),
         originCountryCode: /^[A-Z]{2}$/.test(String(selectedContacts.sender?.ZONE || '').trim().toUpperCase()) ? String(selectedContacts.sender.ZONE).trim().toUpperCase() : '',
         bookingType: 'INTL',
-        shipmentType: (typeof _getSelectedShipmentType === 'function' ? _getSelectedShipmentType() : '') || '',
+        shipmentType: (typeof _getSelectedShipmentTypeLabel === 'function' ? _getSelectedShipmentTypeLabel() : '') || '',
     });
 
     // Show COST + info icon column on BookIntl
@@ -645,9 +645,15 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('display_tat').textContent = (selectedContacts.receiver && selectedModeText && selectedContacts.receiver[tatColumnName]) || '---';
         document.getElementById('display_mode').textContent = transportTypeSelect.value || '---';
         document.getElementById('display_zone').textContent = selectedContacts.receiver?.ZONE || '---';
-        ['global', 'cod', 'topay', 'fov'].forEach(type => {
+        ['cod', 'topay', 'fov'].forEach(type => {
             document.getElementById(`display_${type}`).textContent = document.getElementById(`payment_${type}`).checked ? 'Yes' : 'No';
         });
+        const g = typeof window._getBookingGlobals === 'function' ? window._getBookingGlobals() : null;
+        const isAnyGlobal = (typeof isInternationalDestination === 'function') && (
+            isInternationalDestination(selectedContacts.receiver, destPincodeInput?.value, g?.destCountry, g?.countryCode) ||
+            isInternationalDestination(selectedContacts.sender, originPincodeInput?.value, g?.originCountry, g?.originCountryCode)
+        );
+        document.getElementById('display_global').textContent = isAnyGlobal ? 'Yes' : 'No';
         document.getElementById('display_code').textContent = selectedCustomerDetails.CODE || '---';
         document.getElementById('display_user_name').textContent = getUser().NAME || '---';
         document.getElementById('display_branch').textContent = selectedCustomerDetails.BRANCH || '---';
@@ -1976,6 +1982,13 @@ function renderLastBooked(ref) {
         if (document.getElementById('payment_global')?.checked) return '2';
         const checked = document.querySelector('input[name="intl_shipment_type"]:checked');
         return checked?.value || '1';
+    }
+
+    function _getSelectedShipmentTypeLabel() {
+        if (document.getElementById('payment_global')?.checked) return 'Courier Document';
+        const checked = document.querySelector('input[name="intl_shipment_type"]:checked');
+        const label = checked?.closest('label')?.querySelector('span')?.textContent?.trim();
+        return label || 'Parcel / Sample';
     }
 
     function _setShipmentTypeCheckbox(val) {

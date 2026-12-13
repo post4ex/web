@@ -884,15 +884,16 @@ function renderShipmentDetails(order) {
     const isManagerPlus = (ROLE_LEVELS[userRole] || 0) >= (ROLE_LEVELS['MANAGER'] || 50);
     const canDelete   = (ROLE_LEVELS[userRole] || 0) >= ROLE_LEVELS['ADMIN'];
 
-    const infoBtn  = isStaffPlus ? `<button id="chargesInfoBtn" title="Charges Breakdown" class="p-1.5 text-blue-600 rounded hover:bg-blue-50 transition-colors"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button>` : '';
-    const editBtn  = !order.INV_NUMBER ? `<button id="editOrderBtn"  title="Edit"   class="p-1.5 text-gray-500 rounded hover:bg-gray-100"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>` : '';
+    const infoBtn   = isStaffPlus ? `<button id="chargesInfoBtn" title="Charges Breakdown" class="p-1.5 text-blue-600 rounded hover:bg-blue-50 transition-colors"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></button>` : '';
+    const assignBtn = isStaffPlus ? `<button id="assignCarrierOrderBtn" title="Assign Carrier" class="p-1.5 text-amber-600 rounded hover:bg-amber-50 transition-colors"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg></button>` : '';
+    const editBtn   = !order.INV_NUMBER ? `<button id="editOrderBtn"  title="Edit"   class="p-1.5 text-gray-500 rounded hover:bg-gray-100"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>` : '';
     const copyBtn  = `<button id="copyOrderBtn"  title="Copy"   class="p-1.5 text-gray-500 rounded hover:bg-gray-100"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></button>`;
     const shareBtn = `<button id="shareOrderBtn" title="Share"  class="p-1.5 text-gray-500 rounded hover:bg-gray-100"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg></button>`;
     const mailBtn  = `<button id="mailOrderBtn"  title="Email"  class="p-1.5 text-gray-500 rounded hover:bg-gray-100">${_docIco.mail}</button>`;
     const waBtn    = `<button id="waOrderBtn"    title="WhatsApp" class="p-1.5 doc-action-btn--wa rounded hover:bg-green-50">${_docIco.whatsapp}</button>`;
     const delBtn   = canDelete ? `<button id="deleteOrderBtn" title="Delete" class="p-1.5 text-red-500 rounded hover:bg-red-50"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>` : '';
 
-    ui.shipmentDetailsContainer.innerHTML = `<div class="detail-card-header flex justify-between items-center"><h3 class="font-semibold text-gray-700">Shipment Details</h3><div class="flex items-center gap-0.5">${infoBtn}${editBtn}${copyBtn}${shareBtn}${mailBtn}${waBtn}${delBtn}</div></div><div class="detail-card-body">${h}</div>`;
+    ui.shipmentDetailsContainer.innerHTML = `<div class="detail-card-header flex justify-between items-center"><h3 class="font-semibold text-gray-700">Shipment Details</h3><div class="flex items-center gap-0.5">${infoBtn}${assignBtn}${editBtn}${copyBtn}${shareBtn}${mailBtn}${waBtn}${delBtn}</div></div><div class="detail-card-body">${h}</div>`;
 
     function _buildOrderText() {
         const cnor  = b2b2cDataMap.get(order.CONSIGNOR) || {};
@@ -930,6 +931,7 @@ function renderShipmentDetails(order) {
 
     if (isStaffPlus) {
         document.getElementById('chargesInfoBtn')?.addEventListener('click', () => showShipmentCharges(order));
+        document.getElementById('assignCarrierOrderBtn')?.addEventListener('click', () => window.openAssignCarrierModal?.(order));
     }
     document.getElementById('editOrderBtn')?.addEventListener('click', () => {
         sessionStorage.setItem('editOrderRef', order.REFERENCE);
