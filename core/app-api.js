@@ -350,7 +350,9 @@ async function auditAndReconcile() {
 
         for (const col of _RECONCILE_COLLECTIONS) {
             if (!(col in serverCounts)) continue;
-            const localCount = await window.appDB.count(col);
+            const localCount = typeof window.appDB.count === 'function'
+                ? await window.appDB.count(col)
+                : (window.IndexedDBManager ? await window.IndexedDBManager.count(col) : 0);
             const serverCount = Number(serverCounts[col] || 0);
             if (localCount !== serverCount) mismatches.push(col);
         }

@@ -152,7 +152,7 @@ const VaultBilling = (() => {
         const clientAddress = b2b?.B2B_ADDRESS || '';
         const clientCity = b2b?.B2B_CITY || '';
         const clientState = b2b?.B2B_STATE || '';
-        const clientGstin = b2b?.ID_GST_PAN_ADHAR || 'Unregistered';
+        const clientGstin = b2b?.GSTIN || b2b?.ID_GST_PAN_ADHAR || 'Unregistered';
         const clientMobile = b2b?.MOBILE_NUMBER || '';
         const clientGstCode = b2b?.GST_CODE || '';
 
@@ -613,7 +613,7 @@ const VaultBilling = (() => {
     function _exportXLS(inv, shipments, b2b, branch) {
         shipments = _sortShipmentsByDate(shipments);
         const clientName = b2b?.B2B_NAME || inv.CODE || 'Customer';
-        const clientGstin = b2b?.ID_GST_PAN_ADHAR || 'Unregistered';
+        const clientGstin = b2b?.GSTIN || b2b?.ID_GST_PAN_ADHAR || 'Unregistered';
         const invNum = inv.INV_NUMBER || inv.INVOICE_ID || 'N/A';
         const invDate = inv.INVOICE_DATE ? _fmt(inv.INVOICE_DATE) : 'N/A';
         const branchName = branch?.BRANCH_NAME || inv.BRANCH || 'POST4EX LOGISTICS';
@@ -1356,7 +1356,7 @@ const VaultBilling = (() => {
                     <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Bill To (Client / Debtor)</span>
                     <div class="font-bold text-sm text-indigo-700">${_escapeHtml(b2b?.B2B_NAME || inv.CODE)}</div>
                     <div class="text-gray-600">${_escapeHtml(b2b?.B2B_ADDRESS || '')}, ${_escapeHtml(b2b?.B2B_CITY || '')} (${_escapeHtml(b2b?.B2B_STATE || '')})</div>
-                    <div class="text-gray-500">GSTIN: <strong class="font-mono text-gray-800">${_escapeHtml(b2b?.ID_GST_PAN_ADHAR || 'Unregistered')}</strong></div>
+                    <div class="text-gray-500">GSTIN: <strong class="font-mono text-gray-800">${_escapeHtml(b2b?.GSTIN || b2b?.ID_GST_PAN_ADHAR || 'Unregistered')}</strong></div>
                     <div class="text-gray-500">Code: <span class="font-mono font-bold text-slate-700">${_escapeHtml(inv.CODE)}</span></div>
                 </div>
 

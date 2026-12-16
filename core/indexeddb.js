@@ -220,6 +220,17 @@ class AppDatabase {
     });
   }
 
+  async count(sheetName) {
+    if (!this.db) return 0;
+    const transaction = this.db.transaction([sheetName], 'readonly');
+    const store = transaction.objectStore(sheetName);
+    return new Promise((resolve, reject) => {
+      const request = store.count();
+      request.onsuccess = () => resolve(request.result || 0);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
   async deleteRecord(sheetName, key) {
     if (!this.db) return;
     const transaction = this.db.transaction([sheetName], 'readwrite');

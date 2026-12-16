@@ -7,6 +7,7 @@
 const ShipmentsReports = (() => {
     let _currentModalTile = null;
     let _modalInitialized = false;
+    let _destOptions = [];
     const ENABLED_TILES = new Set([
         'all', 'assign-carrier', 'overduetat', 'exceptions', 'pending-pod',
         'ofd', 'delivered', 'tat', 'topay', 'cod', 'heavy', 'highvalue', 'new-bookings', 'fov'
@@ -165,8 +166,10 @@ const ShipmentsReports = (() => {
     function hideReportView() {
         document.getElementById('shipmentReportView')?.classList.add('hidden');
         document.getElementById('acReportView')?.classList.add('hidden');
-        document.getElementById('shipmentListPane')?.classList.remove('hidden');
-        document.getElementById('ac-list-pane')?.classList.remove('hidden');
+        ['shipmentListPane', 'ac-list-pane', 'ordersListPane'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) { el.classList.remove('hidden'); el.style.display = ''; }
+        });
     }
 
     function _ensureModal() {
@@ -182,6 +185,25 @@ const ShipmentsReports = (() => {
                     <button id="srCloseBtn" type="button" class="p-1 text-gray-400 hover:text-gray-700 font-bold">✕</button>
                 </div>
                 <div class="space-y-3 text-xs">
+                    <div id="srTileSelectWrap" class="hidden">
+                        <label class="block font-semibold text-gray-700 mb-1">Report Type</label>
+                        <select id="srTileSelect" class="form-input text-xs w-full">
+                            <option value="all">Total Shipments (All Bookings)</option>
+                            <option value="assign-carrier">Assign Carrier</option>
+                            <option value="overduetat">Overdue TAT &amp; Late Delivery</option>
+                            <option value="exceptions">Exception Shipments</option>
+                            <option value="pending-pod">Pending PODs</option>
+                            <option value="ofd">Out for Delivery (OFD)</option>
+                            <option value="delivered">Delivered Shipments</option>
+                            <option value="tat">TAT Due (Next 3 Days)</option>
+                            <option value="topay">To-Pay Shipments</option>
+                            <option value="cod">COD Shipments</option>
+                            <option value="heavy">Heavy Shipments (&gt; 25 kg)</option>
+                            <option value="highvalue">High Value Shipments (&gt; ₹1L)</option>
+                            <option value="new-bookings">New Bookings</option>
+                            <option value="fov">FOV Insured Shipments</option>
+                        </select>
+                    </div>
                     <p id="srTargetLabel" class="font-medium text-gray-700 bg-gray-50 p-2 rounded border border-gray-200"></p>
                     <div id="srScopeWrap" class="hidden">
                         <label class="block font-semibold text-gray-700 mb-1">Assignment Scope</label>
@@ -281,6 +303,21 @@ const ShipmentsReports = (() => {
                             <label class="block font-semibold text-gray-700 mb-1">Mode</label>
                             <select id="srModeSelect" class="form-input text-xs w-full"><option value="">All Modes</option></select>
                         </div>
+                        <div class="relative">
+                            <label class="block font-semibold text-gray-700 mb-1">Destination (City / Pin / State / Zone)</label>
+                            <input type="text" id="srDestInput" autocomplete="off" class="form-input text-xs w-full" placeholder="Type City, Pin, State or Zone...">
+                            <div id="srDestDropdown" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-44 overflow-y-auto z-50 text-xs"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block font-semibold text-gray-700 mb-1">Min Wt (kg)</label>
+                                <input type="number" step="0.1" min="0" id="srWeightMin" class="form-input text-xs w-full" placeholder="0">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-gray-700 mb-1">Max Wt (kg)</label>
+                                <input type="number" step="0.1" min="0" id="srWeightMax" class="form-input text-xs w-full" placeholder="Any">
+                            </div>
+                        </div>
                     </div>
                     <div class="pt-2 border-t border-gray-100 space-y-2">
                         <div class="p-2.5 bg-blue-50/70 rounded-lg border border-blue-200/80">
@@ -317,17 +354,6 @@ const ShipmentsReports = (() => {
                         </div>
                     </div>
                     <div class="pt-2 border-t border-gray-100 space-y-2">
-                        <div class="p-2.5 bg-blue-50/70 rounded-lg border border-blue-200/80">
-                            <span class="block font-semibold text-blue-900 mb-1.5">Status Filter (Leave unchecked for All)</span>
-                            <div class="grid grid-cols-3 gap-x-2 gap-y-1.5 text-xs">
-                                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="srSt_unassigned" value="unassigned"> <span>Unassigned</span></label>
-                                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="srSt_booked" value="booked"> <span>Booked</span></label>
-                                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="srSt_intransit" value="intransit"> <span>In Transit</span></label>
-                                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="srSt_outfordelivery" value="outfordelivery"> <span>OFD</span></label>
-                                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="srSt_exception" value="exception"> <span>Exception</span></label>
-                                <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="srSt_delivered" value="delivered"> <span>Delivered</span></label>
-                            </div>
-                        </div>
                         <div class="flex flex-wrap items-center gap-4">
                             <span class="font-semibold text-gray-700">Send Report:</span>
                             <label class="inline-flex items-center gap-1.5 cursor-pointer text-emerald-700 font-semibold">
@@ -391,6 +417,35 @@ const ShipmentsReports = (() => {
         const amtHide = document.getElementById('srAmtHideChk');
         amtDet?.addEventListener('change', () => { if (amtDet.checked && amtHide) amtHide.checked = false; });
         amtHide?.addEventListener('change', () => { if (amtHide.checked && amtDet) amtDet.checked = false; });
+
+        const destInp = document.getElementById('srDestInput');
+        const destDrop = document.getElementById('srDestDropdown');
+        const renderDestDrop = () => {
+            if (!destInp || !destDrop) return;
+            const q = destInp.value.trim().toLowerCase();
+            const matches = (q
+                ? _destOptions.filter(o => o.search.includes(q))
+                : _destOptions
+            ).slice(0, 20);
+            if (!matches.length) { destDrop.classList.add('hidden'); destDrop.innerHTML = ''; return; }
+            destDrop.innerHTML = matches.map(m =>
+                `<div class="sr-dest-opt px-2.5 py-1.5 cursor-pointer hover:bg-indigo-50 flex items-center justify-between gap-2 border-b border-gray-50 last:border-b-0" data-val="${_esc(m.value)}">` +
+                    `<span class="font-medium text-gray-800 truncate">${_esc(m.display)}</span>` +
+                    `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${_esc(m.badge)}</span>` +
+                `</div>`
+            ).join('');
+            destDrop.classList.remove('hidden');
+        };
+        destInp?.addEventListener('focus', renderDestDrop);
+        destInp?.addEventListener('input', renderDestDrop);
+        destInp?.addEventListener('blur', () => { setTimeout(() => destDrop?.classList.add('hidden'), 150); });
+        destDrop?.addEventListener('mousedown', (e) => {
+            const row = e.target.closest('.sr-dest-opt');
+            if (!row || !destInp) return;
+            e.preventDefault();
+            destInp.value = row.dataset.val || '';
+            destDrop.classList.add('hidden');
+        });
     }
 
     function _populateModalSelects() {
@@ -406,6 +461,37 @@ const ShipmentsReports = (() => {
         fill('srClientSelect', 'All Clients', [...new Set(orders.map(o => o.CODE).filter(Boolean))].sort());
         fill('srCarrierSelect', 'All Carriers', [...new Set(orders.map(o => o.CARRIER).filter(Boolean))].sort());
         fill('srModeSelect', 'All Modes', [...new Set(orders.map(o => o.MODE).filter(Boolean))].sort());
+
+        // Build deduplicated destination suggestions from ORDERS joined with B2B2C (City, Pin, State, Zone)
+        const seen = new Set();
+        const opts = [];
+        const addOpt = (val, badge, display, extraSearch = '') => {
+            const v = String(val || '').trim();
+            if (!v) return;
+            const k = `${badge}:${v.toUpperCase()}`;
+            if (seen.has(k)) return;
+            seen.add(k);
+            opts.push({
+                value: v,
+                badge,
+                display: display || v,
+                search: `${v} ${display || ''} ${extraSearch}`.toLowerCase(),
+            });
+        };
+        orders.forEach(o => {
+            const cnee = (typeof b2b2cDataMap !== 'undefined') ? b2b2cDataMap.get(o.CONSIGNEE) : null;
+            const city = String(o.DEST_CITY || cnee?.CITY || '').trim();
+            const pin = String(o.DEST_PINCODE || cnee?.PINCODE || '').trim();
+            const st = String(cnee?.STATE || '').trim();
+            const zone = String(o.ZONE || cnee?.ZONE || '').trim().toUpperCase();
+            if (city) addOpt(city, 'CITY', [city, st, zone].filter(Boolean).join(' · '), pin);
+            if (pin && pin !== '0000') addOpt(pin, 'PIN', [pin, city, st, zone].filter(Boolean).join(' · '));
+            if (st) addOpt(st, 'STATE', st, `${city} ${zone}`);
+            if (zone) addOpt(zone, 'ZONE', `Zone ${zone}`, `${city} ${st}`);
+        });
+        const orderRank = { ZONE: 0, STATE: 1, CITY: 2, PIN: 3 };
+        opts.sort((a, b) => (orderRank[a.badge] - orderRank[b.badge]) || a.value.localeCompare(b.value));
+        _destOptions = opts;
     }
 
     function _resetModalControls(tile) {
@@ -425,7 +511,7 @@ const ShipmentsReports = (() => {
         document.getElementById('srCustomDates')?.classList.add('hidden');
         if (document.getElementById('srStartDate')) document.getElementById('srStartDate').value = '';
         if (document.getElementById('srEndDate')) document.getElementById('srEndDate').value = '';
-        ['srBranchSelect', 'srClientSelect', 'srCarrierSelect', 'srModeSelect'].forEach(id => {
+        ['srBranchSelect', 'srClientSelect', 'srCarrierSelect', 'srModeSelect', 'srDestInput', 'srWeightMin', 'srWeightMax'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.value = '';
         });
@@ -450,9 +536,7 @@ const ShipmentsReports = (() => {
         document.getElementById('srSendOptionsWrap')?.classList.add('hidden');
     }
 
-    function openReportModal(tile) {
-        _ensureModal();
-        _populateModalSelects();
+    function _applyTileScopeUI(tile, forceFillDyn = false) {
         const def = TILE_FILTER_DEFS[tile];
         const tileChanged = _currentModalTile !== tile;
         _currentModalTile = tile;
@@ -467,7 +551,8 @@ const ShipmentsReports = (() => {
                         : def
                             ? def.label
                             : (tile === 'all' ? 'Total Shipments (All Bookings)' : tile);
-        document.getElementById('srTargetLabel').innerHTML = `Report Scope: <strong>${_esc(label)}</strong>`;
+        const targetLbl = document.getElementById('srTargetLabel');
+        if (targetLbl) targetLbl.innerHTML = `Report Scope: <strong>${_esc(label)}</strong>`;
         const scopeWrap = document.getElementById('srScopeWrap');
         if (scopeWrap) scopeWrap.classList.toggle('hidden', tile !== 'assign-carrier');
         const podWrap = document.getElementById('srPodWrap');
@@ -477,7 +562,7 @@ const ShipmentsReports = (() => {
         const dynWrap = document.getElementById('srTileFiltersWrap');
         if (dynWrap) {
             dynWrap.classList.toggle('hidden', !def);
-            if (def && tileChanged) {
+            if (def && (tileChanged || forceFillDyn)) {
                 const fillDyn = (num, cfg) => {
                     const w = document.getElementById(`srDyn${num}Wrap`);
                     const l = document.getElementById(`srDyn${num}Label`);
@@ -493,6 +578,28 @@ const ShipmentsReports = (() => {
                 fillDyn(2, def.f2);
             }
         }
+        return tileChanged;
+    }
+
+    function openReportModal(tile, opts = {}) {
+        _ensureModal();
+        _populateModalSelects();
+        const showTileSelector = Boolean(opts?.showTileSelector);
+        const tileSelWrap = document.getElementById('srTileSelectWrap');
+        const tileSel = document.getElementById('srTileSelect');
+        const targetLbl = document.getElementById('srTargetLabel');
+        if (tileSelWrap) tileSelWrap.classList.toggle('hidden', !showTileSelector);
+        if (targetLbl) targetLbl.classList.toggle('hidden', showTileSelector);
+        if (tileSel) {
+            tileSel.value = tile || 'all';
+            tileSel.onchange = () => {
+                const next = tileSel.value || 'all';
+                _applyTileScopeUI(next, true);
+                const tatCb = document.getElementById('srGrp_tat');
+                if (tatCb) tatCb.checked = (next === 'overduetat');
+            };
+        }
+        const tileChanged = _applyTileScopeUI(tile, false);
         if (!_modalInitialized) {
             _resetModalControls(tile);
             _modalInitialized = true;
@@ -500,12 +607,13 @@ const ShipmentsReports = (() => {
             const tatCb = document.getElementById('srGrp_tat');
             if (tatCb && tile === 'overduetat') tatCb.checked = true;
         }
-        document.getElementById('srResetBtn').onclick = () => _resetModalControls(tile);
+        document.getElementById('srResetBtn').onclick = () => _resetModalControls(_currentModalTile || tile);
 
         const modal = document.getElementById('shipmentReportModal');
         modal.classList.remove('hidden');
 
         document.getElementById('srGenerateBtn').onclick = async () => {
+            const activeRptTile = _currentModalTile || tile;
             const sendWa = !!document.getElementById('srSendWaChk')?.checked;
             const sendEmail = !!document.getElementById('srSendEmailChk')?.checked;
             const formats = ['srFmtPdf', 'srFmtXls', 'srFmtCsv', 'srFmtJson']
@@ -518,7 +626,20 @@ const ShipmentsReports = (() => {
             const email = document.getElementById('srSendEmail')?.value?.trim() || '';
 
             modal.classList.add('hidden');
-            const reportMeta = _buildReport(tile);
+            // If opened from the Reports tile on Shipments.html or Booking Desk (booking.html), reveal the report pane
+            const splitWrapper = document.getElementById('splitViewWrapper');
+            const acWrapper = document.getElementById('assignCarrierView');
+            const bookingSplit = document.getElementById('splitView');
+            if (splitWrapper && splitWrapper.style.display === 'none' && (!acWrapper || acWrapper.style.display === 'none')) {
+                if (typeof showSplitView === 'function') showSplitView('Shipments Report');
+                if (typeof applyFilters === 'function') applyFilters();
+            } else if (!splitWrapper && bookingSplit) {
+                const tilesView = document.getElementById('tilesView');
+                if (tilesView) tilesView.style.display = 'none';
+                if (acWrapper) acWrapper.style.display = 'none';
+                bookingSplit.style.display = 'flex';
+            }
+            const reportMeta = _buildReport(activeRptTile);
             if (reportMeta && (sendWa || sendEmail)) {
                 const hasTarget = !!fClient || (sendWa && !!mobile) || (sendEmail && !!email);
                 if (!hasTarget) {
@@ -622,6 +743,11 @@ const ShipmentsReports = (() => {
         const fClient = document.getElementById('srClientSelect')?.value || '';
         const fCarrier = document.getElementById('srCarrierSelect')?.value || '';
         const fMode = document.getElementById('srModeSelect')?.value || '';
+        const fDest = (document.getElementById('srDestInput')?.value || '').trim().toLowerCase();
+        const fWMinRaw = document.getElementById('srWeightMin')?.value;
+        const fWMaxRaw = document.getElementById('srWeightMax')?.value;
+        const fWMin = (fWMinRaw !== '' && fWMinRaw !== undefined && fWMinRaw !== null) ? parseFloat(fWMinRaw) : null;
+        const fWMax = (fWMaxRaw !== '' && fWMaxRaw !== undefined && fWMaxRaw !== null) ? parseFloat(fWMaxRaw) : null;
         const amountMode = document.getElementById('srAmtHideChk')?.checked
             ? 'hide'
             : (document.getElementById('srAmtDetailedChk')?.checked ? 'detailed' : 'total');
@@ -645,6 +771,22 @@ const ShipmentsReports = (() => {
             if (fClient && o.CODE !== fClient) return false;
             if (fCarrier && o.CARRIER !== fCarrier) return false;
             if (fMode && o.MODE !== fMode) return false;
+            if (fDest) {
+                const cneeObj = (typeof b2b2cDataMap !== 'undefined') ? b2b2cDataMap.get(o.CONSIGNEE) : null;
+                const destHay = [
+                    o.DEST_CITY, o.DEST_PINCODE, o.DEST_COUNTRY, o.ZONE,
+                    cneeObj?.CITY, cneeObj?.STATE, cneeObj?.COUNTRY, cneeObj?.PINCODE,
+                ].filter(Boolean).join(' ').toLowerCase();
+                if (!destHay.includes(fDest)) return false;
+            }
+            if (fWMin !== null && !isNaN(fWMin)) {
+                const w = parseFloat(o.CHG_WT || o.WEIGHT || 0);
+                if (w < fWMin) return false;
+            }
+            if (fWMax !== null && !isNaN(fWMax)) {
+                const w = parseFloat(o.CHG_WT || o.WEIGHT || 0);
+                if (w > fWMax) return false;
+            }
             if (statusFilters.length) {
                 const st = _getStatusLabel(o).toLowerCase();
                 const bucket = (st === 'delivered' || st === 'likelydelivered') ? 'delivered'
@@ -960,15 +1102,17 @@ const ShipmentsReports = (() => {
             `;
         }).join('');
 
-        const rptView = document.getElementById(isAssignTile ? 'acReportView' : 'shipmentReportView');
-        const detailView = document.getElementById(isAssignTile ? 'ac-form-view' : 'detailView');
-        const emptyView = document.getElementById(isAssignTile ? 'ac-empty-view' : 'emptyView');
-        const listPane = document.getElementById(isAssignTile ? 'ac-list-pane' : 'shipmentListPane');
-        const detailPane = document.getElementById(isAssignTile ? 'ac-form-pane' : 'shipmentDetailPane');
+        const acVisible = document.getElementById('assignCarrierView')?.style.display !== 'none' && !document.getElementById('assignCarrierView')?.classList.contains('hidden');
+        const useAcPane = isAssignTile && acVisible && !!document.getElementById('acReportView');
+        const rptView = document.getElementById(useAcPane ? 'acReportView' : 'shipmentReportView');
+        const detailView = document.getElementById(useAcPane ? 'ac-form-view' : 'detailView') || document.getElementById('ordersDetailView');
+        const emptyView = document.getElementById(useAcPane ? 'ac-empty-view' : 'emptyView') || document.getElementById('ordersDetailEmpty');
+        const listPane = document.getElementById(useAcPane ? 'ac-list-pane' : 'shipmentListPane') || document.getElementById('ordersListPane');
+        const detailPane = document.getElementById(useAcPane ? 'ac-form-pane' : 'shipmentDetailPane') || document.getElementById('ordersDetailPane');
         if (!rptView) return;
 
-        listPane?.classList.add('hidden');
-        detailPane?.classList.remove('hidden');
+        if (listPane) { listPane.classList.add('hidden'); listPane.style.display = 'none'; }
+        if (detailPane) { detailPane.classList.remove('hidden'); detailPane.style.display = 'block'; }
         emptyView?.classList.add('hidden');
         detailView?.classList.add('hidden');
         rptView.classList.remove('hidden');
@@ -1073,7 +1217,15 @@ const ShipmentsReports = (() => {
         document.getElementById('srPrintBtn').onclick = () => ShipmentPrinter.printReport(reportMeta);
         document.getElementById('srHideRptBtn').onclick = () => {
             hideReportView();
-            const hasActive = isAssignTile
+            const splitWrapper = document.getElementById('splitViewWrapper');
+            const tilesView = document.getElementById('tilesView');
+            const bookingSplit = document.getElementById('splitView');
+            if (!splitWrapper && tilesView && bookingSplit) {
+                bookingSplit.style.display = 'none';
+                tilesView.style.display = 'block';
+                return;
+            }
+            const hasActive = useAcPane
                 ? !!(document.getElementById('ac-reference')?.value)
                 : (typeof currentSelectedRef !== 'undefined' && currentSelectedRef);
             if (hasActive) {

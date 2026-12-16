@@ -271,6 +271,12 @@ const OrdersPage = (() => {
             window.location.href = TILE_ROUTES[name];
             return;
         }
+        if (name === 'reports') {
+            if (window.ShipmentsReports?.openReportModal) {
+                window.ShipmentsReports.openReportModal('all', { showTileSelector: true });
+            }
+            return;
+        }
         if (name === 'assign-carrier') {
             await _openAssignCarrier(fromHistory);
             return;

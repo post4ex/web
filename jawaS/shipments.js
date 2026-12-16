@@ -213,6 +213,13 @@ function handleAssignCarrierTile(fromHistory = false) {
 }
 
 function handleTileClick(tile, fromHistory = false) {
+    // Reports utility tile — opens the shared ShipmentsReports modal with tile selector
+    if (tile === 'reports') {
+        if (window.ShipmentsReports?.openReportModal) {
+            window.ShipmentsReports.openReportModal('all', { showTileSelector: true });
+        }
+        return;
+    }
     // Special case: assign-carrier opens its own dedicated view (Staff+ only)
     if (tile === 'assign-carrier') {
         const userRole = (typeof getUser === 'function' && getUser()?.ROLE) || 'GUEST';
