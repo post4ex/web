@@ -1670,28 +1670,26 @@ async function mailSelectedShipmentTracking() {
         <thead><tr><th style='border:1px solid #ddd;padding:5px;background:#f5f5f5'>Date</th><th style='border:1px solid #ddd;padding:5px;background:#f5f5f5'>Time</th><th style='border:1px solid #ddd;padding:5px;background:#f5f5f5'>Location</th><th style='border:1px solid #ddd;padding:5px;background:#f5f5f5'>Activity</th></tr></thead>
         <tbody>${movRows}</tbody></table>` : '<p style="font-size:12px;color:#999">No movement history available.</p>';
 
-    const cnor = b2b2cDataMap.get(order.CONSIGNOR) || {};
-    const cnee = b2b2cDataMap.get(order.CONSIGNEE) || {};
-    const emails = [...new Set([cnor.EMAIL, cnee.EMAIL].filter(Boolean))];
-    if (!emails.length) { showNotification('No email address on file.', 'error'); return; }
-
-    try {
-        await callApi('/api/mailOrder', {
-            reference: order.REFERENCE,
-            to: emails.join(','),
-            template: 'SHIPMENT_TRACKING',
-            template_vars: {
-                STATUS_LABEL: sc.label,
-                STATUS_ROW:   statusRow,
-                ORIGIN_ROW:   originRow,
-                DEST_ROW:     destRow,
-                MOV_TABLE:    movTable,
-            },
-        });
-        showNotification(`✅ Email sent to ${emails.join(', ')}`, 'success');
-    } catch (e) {
-        showNotification(`❌ ${e.message}`, 'error');
-    }
+    const label = order.AWB_NUMBER || order.REFERENCE;
+    _openShipmentNotifyModal('mail', `Email Tracking · ${label}`, order, async (toCsv) => {
+        try {
+            await callApi('/api/mailOrder', {
+                reference: order.REFERENCE,
+                to: toCsv,
+                template: 'SHIPMENT_TRACKING',
+                template_vars: {
+                    STATUS_LABEL: sc.label,
+                    STATUS_ROW:   statusRow,
+                    ORIGIN_ROW:   originRow,
+                    DEST_ROW:     destRow,
+                    MOV_TABLE:    movTable,
+                },
+            });
+            showNotification(`✅ Email sent to ${toCsv}`, 'success');
+        } catch (e) {
+            showNotification(`❌ ${e.message}`, 'error');
+        }
+    });
 }
 
 async function mailSelectedShipmentUploads() {
@@ -1740,46 +1738,44 @@ async function mailSelectedShipmentUploads() {
         } catch { /* skip failed fetches */ }
     }
 
-    const cnor = b2b2cDataMap.get(order.CONSIGNOR) || {};
-    const cnee = b2b2cDataMap.get(order.CONSIGNEE) || {};
-    const emails = [...new Set([cnor.EMAIL, cnee.EMAIL].filter(Boolean))];
-    if (!emails.length) { showNotification('No email address on file.', 'error'); return; }
-
-    try {
-        await callApi('/api/mailOrder', {
-            reference: r,
-            to: emails.join(','),
-            template: 'SHIPMENT_UPLOADS',
-            template_vars: { PRODUCTS_TABLE: prodTable, MULTIBOX_TABLE: boxTable, UPLOADS_TABLE: uplTable },
-            attachments,
-        });
-        showNotification(`✅ Email sent to ${emails.join(', ')}`, 'success');
-    } catch (e) {
-        showNotification(`❌ ${e.message}`, 'error');
-    }
+    const label = order.AWB_NUMBER || order.REFERENCE;
+    _openShipmentNotifyModal('mail', `Email Uploads · ${label}`, order, async (toCsv) => {
+        try {
+            await callApi('/api/mailOrder', {
+                reference: r,
+                to: toCsv,
+                template: 'SHIPMENT_UPLOADS',
+                template_vars: { PRODUCTS_TABLE: prodTable, MULTIBOX_TABLE: boxTable, UPLOADS_TABLE: uplTable },
+                attachments,
+            });
+            showNotification(`✅ Email sent to ${toCsv}`, 'success');
+        } catch (e) {
+            showNotification(`❌ ${e.message}`, 'error');
+        }
+    });
 }
 
 // --- MAIL HELPER ---
 async function mailSelectedShipment(attachment = null, templateVars = {}) {
     const order = _getSelectedOrder ? _getSelectedOrder() : allOrders.find(o => o.REFERENCE === currentSelectedRef);
     if (!order) return;
-    const cnor   = b2b2cDataMap.get(order.CONSIGNOR) || {};
-    const cnee   = b2b2cDataMap.get(order.CONSIGNEE) || {};
-    const emails = [...new Set([cnor.EMAIL, cnee.EMAIL].filter(Boolean))];
-    if (!emails.length) { showNotification('No email address on file for consignor or consignee.', 'error'); return; }
-    try {
-        const payload = {
-            reference: order.REFERENCE,
-            to: emails.join(','),
-            template: attachment ? 'SHIPMENT_DOC' : 'SHIPMENT_DETAIL',
-            template_vars: templateVars,
-        };
-        if (attachment) { payload.attachment_b64 = attachment.b64; payload.attachment_name = attachment.name; }
-        await callApi('/api/mailOrder', payload);
-        showNotification(`✅ Email sent to ${emails.join(', ')}`, 'success');
-    } catch (e) {
-        showNotification(`❌ ${e.message}`, 'error');
-    }
+    const label = order.AWB_NUMBER || order.REFERENCE;
+    const docLabel = templateVars?.DOC_LABEL ? ` ${templateVars.DOC_LABEL}` : '';
+    _openShipmentNotifyModal('mail', `Email${docLabel || ' Shipment'} · ${label}`, order, async (toCsv) => {
+        try {
+            const payload = {
+                reference: order.REFERENCE,
+                to: toCsv,
+                template: attachment ? 'SHIPMENT_DOC' : 'SHIPMENT_DETAIL',
+                template_vars: templateVars,
+            };
+            if (attachment) { payload.attachment_b64 = attachment.b64; payload.attachment_name = attachment.name; }
+            await callApi('/api/mailOrder', payload);
+            showNotification(`✅ Email sent to ${toCsv}`, 'success');
+        } catch (e) {
+            showNotification(`❌ ${e.message}`, 'error');
+        }
+    });
 }
 
 function _docToAttachment(title, bodyHtml) {
@@ -1834,14 +1830,144 @@ function renderDocumentCenter(order) {
     ui.documentCenterContainer.innerHTML = `<div class="detail-card-header flex justify-between items-center"><h3 class="font-semibold text-gray-700">Document Center</h3><div class="flex items-center gap-0.5">${headerBtns}</div></div><div class="detail-card-body p-0 px-2 py-2">${h}</div>`;
 }
 
+// --- NOTIFY RECIPIENT POPUP (Consignor / Consignee / Client checkbox strip) ---
+async function _resolveClientRecord(code) {
+    if (!code) return {};
+    try {
+        if (typeof getAppData === 'function') {
+            const b2b = await getAppData('B2B');
+            const list = Array.isArray(b2b) ? b2b : Object.values(b2b || {});
+            const found = list.find(c => String(c?.CODE || '').toUpperCase() === String(code).toUpperCase());
+            if (found) return found;
+        }
+    } catch (_) {}
+    return {};
+}
+
+function _parseGroupList(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.map(x => String(x || '').trim()).filter(Boolean);
+    const s = String(raw).trim();
+    if (!s) return [];
+    if (s.startsWith('[')) {
+        try {
+            const arr = JSON.parse(s);
+            if (Array.isArray(arr)) return arr.map(x => String(x || '').trim()).filter(Boolean);
+        } catch (_) {}
+    }
+    return s.split(',').map(x => x.trim()).filter(Boolean);
+}
+
+async function _openShipmentNotifyModal(channel, title, order, onConfirm) {
+    if (!order) return;
+    const cnor = b2b2cDataMap.get(order.CONSIGNOR) || {};
+    const cnee = b2b2cDataMap.get(order.CONSIGNEE) || {};
+    const client = await _resolveClientRecord(order.CODE);
+    const pick = (rec, isClient = false) => channel === 'mail'
+        ? String(rec?.EMAIL || '').trim()
+        : String((isClient ? (rec?.MOBILE_NUMBER || rec?.MOBILE) : rec?.MOBILE) || '').trim();
+    const groupIds = channel === 'wa' ? _parseGroupList(client?.WP_GROUP) : [];
+
+    const targets = [
+        { key: 'consignor', label: 'Consignor', name: cnor.NAME || order.CONSIGNOR || 'Consignor', contact: pick(cnor) },
+        { key: 'consignee', label: 'Consignee', name: cnee.NAME || order.CONSIGNEE || 'Consignee', contact: pick(cnee) },
+        { key: 'client',    label: 'Client',    name: client.B2B_NAME || client.NAME || order.CODE || 'Client', contact: pick(client, true) },
+        ...(channel === 'wa' ? [{ key: 'groups', label: 'Groups', name: client.B2B_NAME || client.NAME || order.CODE || 'Client Groups', contact: groupIds.join(','), display: groupIds.length ? `${groupIds.length} group(s)` : '' }] : []),
+    ];
+    if (!targets.some(t => t.contact)) {
+        showNotification(
+            channel === 'mail'
+                ? 'No email address on file for consignor, consignee, or client.'
+                : 'No mobile number or group on file for consignor, consignee, or client.',
+            'error'
+        );
+        return;
+    }
+
+    document.getElementById('shipmentNotifyModal')?.remove();
+    const hasParties = Boolean(targets[0].contact || targets[1].contact);
+    const modal = document.createElement('div');
+    modal.id = 'shipmentNotifyModal';
+    modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4';
+    const isWa = channel === 'wa';
+    modal.innerHTML = `
+      <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-100 bg-slate-50">
+          <div class="text-sm font-extrabold text-slate-900">${title}</div>
+          <div class="text-[11px] text-slate-500">Choose ${isWa ? 'WhatsApp' : 'Email'} recipients</div>
+        </div>
+        <div class="p-4 space-y-3">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">NOTIFY (${isWa ? 'WHATSAPP' : 'EMAIL'})</div>
+          <div class="space-y-2">
+            ${targets.map((t, idx) => {
+                const disabled = !t.contact;
+                const checked = !disabled && (idx < 2 ? true : (idx === 2 ? !hasParties : (!hasParties && !targets[2].contact)));
+                return `
+                  <label class="flex items-center gap-3 px-3 py-2.5 rounded-xl border text-xs ${disabled ? 'opacity-45 cursor-not-allowed bg-slate-50 border-slate-200' : 'cursor-pointer bg-slate-50 border-slate-200 hover:border-indigo-300'}">
+                    <input type="checkbox" class="snm-chk rounded" data-contact="${t.contact.replace(/"/g, '&quot;')}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold text-slate-800">${t.label}</span>
+                        <span class="text-[11px] font-semibold ${t.contact ? (isWa ? 'text-emerald-600' : 'text-indigo-600') : 'text-slate-400'}">${t.display || t.contact || 'Not on file'}</span>
+                      </div>
+                      ${t.name && t.name !== t.label ? `<div class="text-[11px] text-slate-500 truncate">${t.name}</div>` : ''}
+                    </div>
+                  </label>
+                `;
+            }).join('')}
+          </div>
+          <div class="flex gap-2 pt-2">
+            <button type="button" id="snmCancelBtn" class="flex-1 py-2 rounded-lg border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50">Cancel</button>
+            <button type="button" id="snmSendBtn" class="flex-1 py-2 rounded-lg text-xs font-bold text-white ${isWa ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-indigo-600 hover:bg-indigo-700'}">Send</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    const close = () => modal.remove();
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    modal.querySelector('#snmCancelBtn').onclick = close;
+    modal.querySelector('#snmSendBtn').onclick = async () => {
+        const picked = [...modal.querySelectorAll('.snm-chk:checked')]
+            .flatMap(el => String(el.dataset.contact || '').split(',').map(x => x.trim()).filter(Boolean));
+        const unique = [...new Set(picked)];
+        if (!unique.length) {
+            showNotification(`Select at least one ${isWa ? 'WhatsApp' : 'email'} recipient.`, 'error');
+            return;
+        }
+        const btn = modal.querySelector('#snmSendBtn');
+        btn.disabled = true;
+        btn.textContent = 'Sending...';
+        try {
+            await onConfirm(unique.join(','));
+            close();
+        } finally {
+            if (document.body.contains(modal)) {
+                btn.disabled = false;
+                btn.textContent = 'Send';
+            }
+        }
+    };
+}
+
 // --- WHATSAPP HELPERS ---
 async function _waOrder(payload) {
-    try {
-        const res = await callApi('/api/waOrder', payload);
-        showNotification(`✅ WhatsApp sent to ${res.sent_to?.join(', ')}`, 'success');
-    } catch (e) {
-        showNotification(`❌ ${e.message}`, 'error');
-    }
+    const order = allOrders.find(o => o.REFERENCE === payload.reference)
+        || (_getSelectedOrder ? _getSelectedOrder() : null);
+    if (!order) return;
+    const label = order.AWB_NUMBER || order.REFERENCE;
+    const tplTitle = payload.template === 'SHIPMENT_TRACKING' ? 'WhatsApp Tracking'
+        : payload.template === 'SHIPMENT_UPLOADS' ? 'WhatsApp Uploads'
+        : 'WhatsApp Shipment';
+    _openShipmentNotifyModal('wa', `${tplTitle} · ${label}`, order, async (toCsv) => {
+        try {
+            const res = await callApi('/api/waOrder', { ...payload, to: toCsv });
+            showNotification(`✅ WhatsApp sent to ${res.sent_to?.join(', ')}`, 'success');
+        } catch (e) {
+            showNotification(`❌ ${e.message}`, 'error');
+        }
+    });
 }
 
 function _getWaMobiles(order) {
