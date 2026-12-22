@@ -445,13 +445,22 @@ function renderRecentOrders(orders, shipmentsMap, b2b2cMap, modesMap) {
     return;
   }
 
-  // Sort orders descending (newest first)
-  const sorted = [...orders].sort((a, b) => getOrderTimestamp(b) - getOrderTimestamp(a));
+  // Sort orders strictly date-wise (newest ORDER_DATE first, breaking same-day ties by TIME_STAMP)
+  const sorted = [...orders].sort((a, b) => {
+    const diff = getOrderTimestamp(b) - getOrderTimestamp(a);
+    if (diff !== 0) return diff;
+    return (Number(b?.TIME_STAMP || 0) || 0) - (Number(a?.TIME_STAMP || 0) || 0);
+  });
   const recent = sorted.slice(0, 10);
   container.innerHTML = recent.map(ord => {
     const rawState = getShipmentState(ord, shipmentsMap);
-    const stateKey = (rawState || '').toLowerCase().replace(/\s+/g, '');
-    const stateStr = (rawState || 'BOOKED').toUpperCase();
+    const norm = (rawState || '').toLowerCase().replace(/[\s_-]+/g, '');
+    const stateKey = norm === 'notrace' ? 'intransit'
+      : norm === 'likelydelivered' ? 'delivered'
+      : (norm || 'booked');
+    const stateStr = stateKey === 'intransit' ? 'IN TRANSIT'
+      : stateKey === 'delivered' ? 'DELIVERED'
+      : (rawState || 'BOOKED').replace(/_/g, ' ').toUpperCase();
     const chipPair = STATUS_COLORS[stateKey] || DEFAULT_STATUS;
 
     const consignee = (b2b2cMap[ord.CONSIGNEE]?.NAME || ord.CONSIGNEE || 'Unknown');
@@ -467,13 +476,16 @@ function renderRecentOrders(orders, shipmentsMap, b2b2cMap, modesMap) {
       hasCod ? `COD ₹${ord.COD}` : '',
     ].filter(Boolean).join(' | ');
 
+    const dateMs = getOrderTimestamp(ord);
+    const dateLabel = dateMs ? new Date(dateMs).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '';
     const sub1 = `AWB: ${ord.AWB_NUMBER || 'Pending'} | Carrier: ${ord.CARRIER || 'JetLine'} | Ref: ${ord.REFERENCE || '—'}`;
     const sub2 = meta;
-    const sub3 = `📍 ${ord.ORIGIN_CITY || 'DDN'} → 🏁 ${ord.DEST_CITY || 'DEST'}`;
+    const sub3 = `${dateLabel ? `📅 ${dateLabel} · ` : ''}📍 ${ord.ORIGIN_CITY || 'DDN'} → 🏁 ${ord.DEST_CITY || 'DEST'}`;
     const subs = [sub1, sub2, sub3].filter(Boolean);
+    const safeRef = encodeURIComponent(String(ord.REFERENCE || ''));
 
     return `
-      <div onclick="window.location.href='booking.html'" class="rn-list-item">
+      <div onclick="window.location.href='Shipments.html?ref=${safeRef}'" class="rn-list-item">
         <div class="rn-list-body">
           <div class="rn-list-title">${consignee}</div>
           ${subs.map((line, i) => `

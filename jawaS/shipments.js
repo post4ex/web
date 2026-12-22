@@ -377,7 +377,20 @@ function initializePageWithData(appData) {
             setupFilterListeners();
             updateTileCounts(allOrders);
             const inSplitView = document.getElementById('splitViewWrapper')?.style.display === 'flex';
-            if (!inSplitView) showTilesView();
+            const deepRef = new URLSearchParams(window.location.search).get('ref');
+            if (deepRef && !window._deepLinkHandled) {
+                const targetOrder = allOrders.find(o => String(o.REFERENCE) === String(deepRef));
+                if (targetOrder) {
+                    window._deepLinkHandled = true;
+                    handleTileClick('all');
+                    const li = ui.shipmentList?.querySelector(`li[data-ref="${CSS.escape(String(deepRef))}"]`) || null;
+                    handleShipmentSelection(targetOrder.REFERENCE, li);
+                } else if (!inSplitView) {
+                    showTilesView();
+                }
+            } else if (!inSplitView) {
+                showTilesView();
+            }
             // Store data for assign carrier tile (lazy init when tile is clicked)
             window._acData = appData;
         } else {
