@@ -179,6 +179,7 @@ const VaultPage = (() => {
         }
         
         _activeTile = null;
+        _loadTileCounts();
 
         if (!fromHistory) {
             try {
@@ -638,9 +639,61 @@ const VaultPage = (() => {
         return _mastersPromise;
     }
 
+    function _formatSignedInr(val) {
+        const n = Number(val || 0);
+        const abs = Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+        return n < 0 ? `-₹${abs}` : `₹${abs}`;
+    }
+
+    function _ensureTileCountBadges() {
+        document.querySelectorAll('.classy-tile[data-tile]').forEach(tile => {
+            if (tile.classList.contains('select-branch-tile')) return;
+            const id = tile.dataset.tile;
+            if (!id || tile.querySelector('.tile-count')) return;
+            const badge = document.createElement('div');
+            badge.className = 'tile-count';
+            badge.id = `vault-cnt-${id}`;
+            badge.textContent = '…';
+            const hdr = tile.querySelector('.classy-tile-header');
+            if (hdr) tile.insertBefore(badge, hdr);
+            else tile.appendChild(badge);
+        });
+    }
+
+    async function _loadTileCounts() {
+        try {
+            _ensureTileCountBadges();
+            const branch = getActiveBranch();
+            const qCode = branch ? `?branch_code=${encodeURIComponent(branch)}` : '';
+            const token = (typeof getSessionId === 'function' ? getSessionId() : '') || localStorage.getItem('token') || '';
+            const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+            const res = await fetch(`/api/ledger/tile-counts${qCode}`, { headers });
+            if (!res.ok) return;
+            const data = await res.json();
+            const counts = data?.counts || {};
+            const summary = data?.summary || null;
+
+            document.querySelectorAll('.classy-tile[data-tile]').forEach(tile => {
+                if (tile.classList.contains('select-branch-tile')) return;
+                const id = tile.dataset.tile;
+                const el = document.getElementById(`vault-cnt-${id}`);
+                if (!el) return;
+                if (id === 'summary') {
+                    el.textContent = summary?.posted ? _formatSignedInr(summary.profit) : '—';
+                } else {
+                    const val = counts[id];
+                    el.textContent = (val !== undefined && val !== null) ? String(val) : '—';
+                }
+            });
+        } catch (e) {
+            console.warn('[Vault] Failed to load tile counts:', e);
+        }
+    }
+
     // ── Init ──────────────────────────────────────────────────────────────────
     function _init() {
         _hideTilesByRole();
+        _ensureTileCountBadges();
         _initMastersCache();
 
         document.querySelectorAll('[data-tile]').forEach(tile => {
@@ -724,6 +777,7 @@ const VaultPage = (() => {
             _updateBranchStatus(userBranch);
             const tilesSection = document.getElementById('vaultBranchTilesSection');
             if (tilesSection) tilesSection.classList.add('hidden');
+            _loadTileCounts();
         } else {
             const select = document.getElementById('vaultBranchSelect');
             const tilesSection = document.getElementById('vaultBranchTilesSection');
@@ -788,6 +842,8 @@ const VaultPage = (() => {
                                 select.dispatchEvent(new Event('change'));
                             });
                         });
+
+                        _loadTileCounts();
                     });
                 };
 
@@ -803,6 +859,7 @@ const VaultPage = (() => {
                     const branch = select.value;
                     localStorage.setItem('vault_selected_branch', branch);
                     _updateBranchStatus(branch);
+                    _loadTileCounts();
 
                     // Collapse branch tiles section once a branch is active
                     if (branch) {
