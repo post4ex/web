@@ -189,12 +189,14 @@ function buildBookingPayload(consignmentBoxes, consignmentProducts, summaryTotal
     const optGroups     = document.getElementById('opt_groups');
     const optConsignor  = document.getElementById('opt_consignor');
     const optConsignee  = document.getElementById('opt_consignee');
+    const optEmail      = document.getElementById('opt_email');
     const notify = {};
     if (optFrightZero) notify.fright_zero = optFrightZero.checked;
     if (optClient)     notify.client      = optClient.checked;
     if (optGroups)     notify.groups      = optGroups.checked;
     if (optConsignor)  notify.consignor   = optConsignor.checked;
     if (optConsignee)  notify.consignee   = optConsignee.checked;
+    if (optEmail)      notify.email       = optEmail.checked;
     if (Object.keys(notify).length > 0) {
         payload.notify = notify;
     }

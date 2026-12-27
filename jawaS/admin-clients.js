@@ -2378,7 +2378,26 @@ const AdminClients = (() => {
         document.getElementById('clientsEditBtn').addEventListener('click', _switchToEdit);
         document.getElementById('clientsDeleteBtn').addEventListener('click', _showDeleteConfirm);
         document.getElementById('clientsPrintBtn').addEventListener('click', () => _viewMsg('Print template coming soon.', 'info'));
-        document.getElementById('clientsEmailBtn').addEventListener('click', () => _viewMsg('Email template coming soon.', 'info'));
+        document.getElementById('clientsEmailBtn').addEventListener('click', async () => {
+            if (!_currentCode) return;
+            const c = (_clients || []).find(x => x.CODE === _currentCode);
+            if (!c || !c.EMAIL) {
+                _viewMsg('No email address configured for this client.', 'error');
+                return;
+            }
+            if (!window.confirm(`Send welcome/account email to ${c.EMAIL}?`)) return;
+            try {
+                await callApi('/api/mail/send-template', {
+                    to: c.EMAIL,
+                    template: 'WELCOME_CLIENT',
+                    branch_code: c.BRANCH || '',
+                    vars: { NAME: c.B2B_NAME || c.CODE, CODE: c.CODE, BRANCH: c.BRANCH || '' },
+                }, 'POST');
+                _viewMsg(`Email sent to ${c.EMAIL}.`, 'success');
+            } catch (err) {
+                _viewMsg(err?.message || 'Failed to send email.', 'error');
+            }
+        });
         document.getElementById('clientsCancelBtn').addEventListener('click', () => {
             if (_isUpdate && _currentCode) {
                 // back to view

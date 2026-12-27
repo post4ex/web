@@ -337,6 +337,30 @@ const AdminBranches = (() => {
                         <span class="block text-xs font-semibold text-gray-500">Official Email</span>
                         <span class="text-indigo-600 font-medium">${b.BRANCH_EMAIL ? `<a href="mailto:${b.BRANCH_EMAIL}" class="hover:underline">${b.BRANCH_EMAIL}</a>` : '—'}</span>
                     </div>
+                    <div class="col-span-2 md:col-span-3 flex flex-wrap items-center gap-2 pt-1">
+                        <span class="text-xs font-semibold text-gray-500">Gmail SMTP App Password:</span>
+                        <span id="branchGmailPassBadge" class="px-2 py-0.5 rounded text-xs font-semibold ${b.GMAIL_SMTP_PASS_SET ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}">
+                            ${b.GMAIL_SMTP_PASS_SET ? '● Configured (Hidden)' : '○ Not Set (Brevo Fallback)'}
+                        </span>
+                        <button type="button" id="branchGmailPassSetBtn" class="btn-ghost btn-sm text-indigo-600 text-xs">${b.GMAIL_SMTP_PASS_SET ? 'Edit' : 'Add'}</button>
+                        ${b.GMAIL_SMTP_PASS_SET ? `<button type="button" id="branchGmailPassDelBtn" class="btn-ghost btn-sm text-red-600 text-xs">Delete</button>` : ''}
+                    </div>
+                    <div class="col-span-2 md:col-span-3 border-t border-gray-100 pt-2.5 mt-1 space-y-2">
+                        <span class="block text-xs font-bold text-gray-400 uppercase tracking-wider">Aggregator / Courier API Credentials (Write-Only)</span>
+                        ${[
+                            { id: 'shiprocket', label: 'Shiprocket API', set: !!b.SHIPROCKET_API_SET },
+                            { id: 'bigship',    label: 'Bigship API',    set: !!b.BIGSHIP_API_SET },
+                            { id: 'skart',      label: 'Skart API',      set: !!b.SKART_API_SET },
+                        ].map(p => `
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-semibold text-gray-600 w-28">${p.label}:</span>
+                            <span id="branchApiBadge-${p.id}" class="px-2 py-0.5 rounded text-xs font-semibold ${p.set ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}">
+                                ${p.set ? '● Configured (Hidden)' : '○ Not Set'}
+                            </span>
+                            <button type="button" class="branch-api-set-btn btn-ghost btn-sm text-indigo-600 text-xs" data-provider="${p.id}">${p.set ? 'Edit' : 'Add'}</button>
+                            ${p.set ? `<button type="button" class="branch-api-del-btn btn-ghost btn-sm text-red-600 text-xs" data-provider="${p.id}">Delete</button>` : ''}
+                        </div>`).join('')}
+                    </div>
                 </div>
             </div>
 
@@ -791,6 +815,230 @@ const AdminBranches = (() => {
                     }
                 }
             })();
+        });
+
+        const _openGmailPassModal = () => {
+            document.getElementById('branchGmailPassModal')?.remove();
+            const modal = document.createElement('div');
+            modal.id = 'branchGmailPassModal';
+            modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-5">
+                    <h3 class="text-base font-bold text-gray-900 mb-1">${b.GMAIL_SMTP_PASS_SET ? 'Update' : 'Add'} Gmail SMTP App Password</h3>
+                    <p class="text-xs text-gray-500 mb-4">Branch: <strong>${b.BRANCH_CODE}</strong> &mdash; Write-only. Saved password is never shown again. Saving requires 2FA / 6-digit OTP.</p>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">16-Character Gmail App Password</label>
+                    <div class="flex gap-2 mb-3">
+                        <input id="branchGmailPassInput" type="password" autocomplete="new-password" placeholder="xxxx xxxx xxxx xxxx" class="form-input flex-1 font-mono text-sm">
+                        <button type="button" id="branchGmailPassToggle" class="btn-ghost btn-sm text-xs">Show</button>
+                    </div>
+                    <div id="branchGmailPassErr" class="hidden text-xs text-red-600 mb-3"></div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" id="branchGmailPassCancel" class="btn-ghost btn-sm">Cancel</button>
+                        <button type="button" id="branchGmailPassSave" class="btn btn-sm">Verify 2FA &amp; Save</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+            const inp = modal.querySelector('#branchGmailPassInput');
+            const errEl = modal.querySelector('#branchGmailPassErr');
+            const tog = modal.querySelector('#branchGmailPassToggle');
+            const saveBtn = modal.querySelector('#branchGmailPassSave');
+            inp.focus();
+            tog.addEventListener('click', () => {
+                const isPwd = inp.type === 'password';
+                inp.type = isPwd ? 'text' : 'password';
+                tog.textContent = isPwd ? 'Hide' : 'Show';
+            });
+            modal.querySelector('#branchGmailPassCancel').addEventListener('click', () => modal.remove());
+            modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+            saveBtn.addEventListener('click', async () => {
+                const cleanPass = inp.value.replace(/\s+/g, '');
+                if (cleanPass.length < 16) {
+                    errEl.textContent = 'Gmail App Password must be at least 16 characters.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                errEl.classList.add('hidden');
+                saveBtn.disabled = true;
+                try {
+                    const res = await callApi('/api/branch/gmail-pass', { record_id: b.id, action: 'set', GMAIL_SMTP_PASS: cleanPass }, 'POST');
+                    b.GMAIL_SMTP_PASS_SET = !!res?.GMAIL_SMTP_PASS_SET;
+                    modal.remove();
+                    showNotification('✅ Gmail SMTP App Password saved (write-only).', 'success');
+                    const badge = view.querySelector('#branchGmailPassBadge');
+                    if (badge) { badge.textContent = '● Configured (Hidden)'; badge.className = 'px-2 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700'; }
+                    const sb = view.querySelector('#branchGmailPassSetBtn');
+                    if (sb) sb.textContent = 'Edit';
+                } catch (err) {
+                    if (err.message !== 'OTP action cancelled') {
+                        errEl.textContent = err.message || 'Failed to save Gmail SMTP password.';
+                        errEl.classList.remove('hidden');
+                    }
+                } finally {
+                    saveBtn.disabled = false;
+                }
+            });
+        };
+
+        const _gmailSetBtn = view.querySelector('#branchGmailPassSetBtn');
+        if (_gmailSetBtn) _gmailSetBtn.addEventListener('click', _openGmailPassModal);
+
+        const _gmailDelBtn = view.querySelector('#branchGmailPassDelBtn');
+        if (_gmailDelBtn) {
+            _gmailDelBtn.addEventListener('click', async () => {
+                if (!confirm(`Delete saved Gmail SMTP App Password for branch "${b.BRANCH_CODE}"?\nEmails will fall back to Brevo.`)) return;
+                try {
+                    await callApi('/api/branch/gmail-pass', { record_id: b.id, action: 'delete' }, 'POST');
+                    b.GMAIL_SMTP_PASS_SET = false;
+                    showNotification('✅ Gmail SMTP App Password deleted. Brevo fallback active.', 'success');
+                    const badge = view.querySelector('#branchGmailPassBadge');
+                    if (badge) { badge.textContent = '○ Not Set (Brevo Fallback)'; badge.className = 'px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-600'; }
+                    const sb = view.querySelector('#branchGmailPassSetBtn'); if (sb) sb.textContent = 'Add';
+                    _gmailDelBtn.remove();
+                } catch (err) {
+                    if (err.message !== 'OTP action cancelled') showNotification('❌ ' + err.message, 'error');
+                }
+            });
+        }
+
+        // Write-only API credentials modal (Shiprocket, Bigship, Skart)
+        const _API_META = {
+            shiprocket: {
+                title: 'Shiprocket API Credentials',
+                flag: 'SHIPROCKET_API_SET',
+                fields: [
+                    { key: 'email', label: 'Email', type: 'email', placeholder: 'api-user@domain.com' },
+                    { key: 'password', label: 'Password', type: 'password', placeholder: 'Enter password' },
+                ],
+            },
+            bigship: {
+                title: 'Bigship API Credentials',
+                flag: 'BIGSHIP_API_SET',
+                fields: [
+                    { key: 'username', label: 'Username / Email', type: 'email', placeholder: 'user@domain.com' },
+                    { key: 'password', label: 'Password', type: 'password', placeholder: 'Enter password' },
+                    { key: 'access_key', label: 'Access Key', type: 'password', placeholder: 'Enter access key' },
+                ],
+            },
+            skart: {
+                title: 'Skart API Credentials',
+                flag: 'SKART_API_SET',
+                fields: [
+                    { key: 'user', label: 'User / Email', type: 'text', placeholder: 'user@domain.com' },
+                    { key: 'password', label: 'Password', type: 'password', placeholder: 'Enter password' },
+                    { key: 'franchisee', label: 'Franchisee ID', type: 'number', placeholder: '0' },
+                ],
+            },
+        };
+
+        const _openApiCredsModal = (provider) => {
+            const meta = _API_META[provider];
+            if (!meta) return;
+            const isSet = !!b[meta.flag];
+            const ov = document.createElement('div');
+            ov.className = 'fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4';
+            ov.innerHTML = `
+                <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-3">
+                    <h3 class="text-base font-bold text-gray-900">${isSet ? 'Update' : 'Add'} ${meta.title}</h3>
+                    <p class="text-xs text-gray-500">Write-only: saved credentials are never displayed or returned to frontend.</p>
+                    <form id="branchApiCredsForm" class="space-y-3">
+                        ${meta.fields.map(f => `
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">${f.label}</label>
+                            <input name="${f.key}" type="${f.type}" autocomplete="new-password" placeholder="${f.placeholder}"
+                                class="form-input w-full text-sm" ${f.key === 'franchisee' ? '' : 'required'}>
+                        </div>`).join('')}
+                        <p id="branchApiCredsErr" class="hidden text-xs text-red-600"></p>
+                        <div class="flex justify-end gap-2 pt-2">
+                            <button type="button" id="branchApiCredsCancel" class="btn-ghost btn-sm">Cancel</button>
+                            <button type="submit" id="branchApiCredsSave" class="btn btn-sm">Save (OTP)</button>
+                        </div>
+                    </form>
+                </div>`;
+            document.body.appendChild(ov);
+            ov.querySelector('#branchApiCredsCancel')?.addEventListener('click', () => ov.remove());
+            ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+            ov.querySelector('#branchApiCredsForm')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const saveBtn = ov.querySelector('#branchApiCredsSave');
+                const errEl = ov.querySelector('#branchApiCredsErr');
+                const credentials = {};
+                meta.fields.forEach(f => {
+                    const val = ov.querySelector(`[name="${f.key}"]`)?.value ?? '';
+                    credentials[f.key] = f.type === 'number' ? (parseInt(val, 10) || 0) : val.trim();
+                });
+                saveBtn.disabled = true;
+                errEl.classList.add('hidden');
+                try {
+                    const res = await callApi('/api/branch/api-creds', { record_id: b.id, provider, action: 'set', credentials }, 'POST');
+                    b[meta.flag] = !!res?.[meta.flag];
+                    ov.remove();
+                    showNotification(`✅ ${meta.title} saved (write-only).`, 'success');
+                    const badge = view.querySelector(`#branchApiBadge-${provider}`);
+                    if (badge) { badge.textContent = '● Configured (Hidden)'; badge.className = 'px-2 py-0.5 rounded text-xs font-semibold bg-green-100 text-green-700'; }
+                    const setBtn = view.querySelector(`.branch-api-set-btn[data-provider="${provider}"]`);
+                    if (setBtn) setBtn.textContent = 'Edit';
+                } catch (err) {
+                    if (err.message !== 'OTP action cancelled') {
+                        errEl.textContent = err.message || 'Failed to save credentials.';
+                        errEl.classList.remove('hidden');
+                    }
+                } finally {
+                    saveBtn.disabled = false;
+                }
+            });
+        };
+
+        view.querySelectorAll('.branch-api-set-btn').forEach(btn => {
+            btn.addEventListener('click', () => _openApiCredsModal(btn.dataset.provider));
+        });
+
+        // Always fetch live *_SET flags from server so stale IndexedDB never shows "Not Set"
+        if (isEdit && b?.id && canEdit) {
+            callApi(`/api/branch/secrets-status?record_id=${encodeURIComponent(b.id)}`, {}, 'GET')
+                .then(st => {
+                    if (!st) return;
+                    b.GMAIL_SMTP_PASS_SET = !!st.GMAIL_SMTP_PASS_SET;
+                    const gBadge = view.querySelector('#branchGmailPassBadge');
+                    const gBtn = view.querySelector('#branchGmailPassSetBtn');
+                    if (gBadge) {
+                        gBadge.textContent = b.GMAIL_SMTP_PASS_SET ? '● Configured (Hidden)' : '○ Not Set (Brevo Fallback)';
+                        gBadge.className = `px-2 py-0.5 rounded text-xs font-semibold ${b.GMAIL_SMTP_PASS_SET ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`;
+                    }
+                    if (gBtn) gBtn.textContent = b.GMAIL_SMTP_PASS_SET ? 'Edit' : 'Add';
+
+                    ['shiprocket', 'bigship', 'skart'].forEach(pid => {
+                        const flag = _API_META[pid].flag;
+                        b[flag] = !!st[flag];
+                        const badge = view.querySelector(`#branchApiBadge-${pid}`);
+                        const setBtn = view.querySelector(`.branch-api-set-btn[data-provider="${pid}"]`);
+                        if (badge) {
+                            badge.textContent = b[flag] ? '● Configured (Hidden)' : '○ Not Set';
+                            badge.className = `px-2 py-0.5 rounded text-xs font-semibold ${b[flag] ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`;
+                        }
+                        if (setBtn) setBtn.textContent = b[flag] ? 'Edit' : 'Add';
+                    });
+                })
+                .catch(() => {});
+        }
+        view.querySelectorAll('.branch-api-del-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const provider = btn.dataset.provider;
+                const meta = _API_META[provider];
+                if (!meta) return;
+                if (!confirm(`Delete saved ${meta.title} for branch "${b.BRANCH_CODE}"?`)) return;
+                try {
+                    await callApi('/api/branch/api-creds', { record_id: b.id, provider, action: 'delete' }, 'POST');
+                    b[meta.flag] = false;
+                    showNotification(`✅ ${meta.title} deleted.`, 'success');
+                    const badge = view.querySelector(`#branchApiBadge-${provider}`);
+                    if (badge) { badge.textContent = '○ Not Set'; badge.className = 'px-2 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-600'; }
+                    const setBtn = view.querySelector(`.branch-api-set-btn[data-provider="${provider}"]`);
+                    if (setBtn) setBtn.textContent = 'Add';
+                    btn.remove();
+                } catch (err) {
+                    if (err.message !== 'OTP action cancelled') showNotification('❌ ' + err.message, 'error');
+                }
+            });
         });
 
         if (isEdit && canDelete) {

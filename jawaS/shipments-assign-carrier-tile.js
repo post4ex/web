@@ -33,6 +33,48 @@ function initAssignCarrierTile(data) {
     const carrierErrorEl  = document.getElementById('ac-carrier-error');
     const awbErrorEl      = document.getElementById('ac-awb-error');
 
+    // Manual vs Calculate vs Sync (API) tabs
+    const tabManual       = document.getElementById('ac-tab-manual');
+    const tabCalc         = document.getElementById('ac-tab-calc');
+    const tabSync         = document.getElementById('ac-tab-sync');
+    const calcContainer   = document.getElementById('ac-calc-container');
+    const syncContainer   = document.getElementById('ac-sync-container');
+    const canSyncApi      = Boolean(window.AggregatorSync?.isManagerPlus?.());
+    if (tabCalc) tabCalc.classList.toggle('hidden', !canSyncApi);
+    if (tabSync) tabSync.classList.toggle('hidden', !canSyncApi);
+
+    function _switchAcTab(mode) {
+        const isCalc = mode === 'calc' && canSyncApi && calcContainer;
+        const isSync = mode === 'sync' && canSyncApi && syncContainer;
+        const isManual = !isCalc && !isSync;
+        tabManual?.classList.toggle('active', isManual);
+        tabCalc?.classList.toggle('active', isCalc);
+        tabSync?.classList.toggle('active', isSync);
+        form.classList.toggle('hidden', !isManual);
+        calcContainer?.classList.toggle('hidden', !isCalc);
+        syncContainer?.classList.toggle('hidden', !isSync);
+        if (isCalc && referenceInput.value) {
+            window.AggregatorSync.mountCalculator?.(calcContainer, referenceInput.value);
+        }
+        if (isSync && referenceInput.value) {
+            window.AggregatorSync.mount(syncContainer, referenceInput.value, {
+                onSuccess: (res) => {
+                    if (res.carrier_code) carrierSelect.value = res.carrier_code;
+                    if (res.final_awb) awbInput.value = res.final_awb;
+                    _markFieldInvalid(carrierSelect, carrierErrorEl, true);
+                    _markFieldInvalid(awbInput, awbErrorEl, true);
+                },
+            });
+        }
+    }
+
+    if (!form._acTabsBound) {
+        form._acTabsBound = true;
+        tabManual?.addEventListener('click', () => _switchAcTab('manual'));
+        tabCalc?.addEventListener('click', () => _switchAcTab('calc'));
+        tabSync?.addEventListener('click', () => _switchAcTab('sync'));
+    }
+
     // --- VALIDATION HELPERS ---
     function _showError(el, show) {
         if (!el) return;
@@ -175,6 +217,7 @@ function initAssignCarrierTile(data) {
         _markFieldInvalid(carrierSelect, carrierErrorEl, true);
         _markFieldInvalid(awbInput, awbErrorEl, true);
         responseMessage.classList.add('hidden');
+        _switchAcTab('manual');
 
         emptyView.classList.add('hidden');
         document.getElementById('acReportView')?.classList.add('hidden');
@@ -283,6 +326,16 @@ function initAssignCarrierTile(data) {
             e.preventDefault();
             if (form._submitting) return;
 
+            // Case 2: Manager+ with Delhivery/DTDC/BlueDart/Xpressbees and empty AWB -> Sync (API) flow
+            if (
+                canSyncApi &&
+                awbInput.value.trim() === '' &&
+                window.AggregatorSync?.isAutoSyncCarrier?.(carrierSelect.value)
+            ) {
+                _switchAcTab('sync');
+                return;
+            }
+
             // Run validation before submit
             if (!_validateForm()) {
                 responseMessage.textContent = 'Please fix the highlighted fields before submitting.';
@@ -365,7 +418,13 @@ window.openAssignCarrierModal = function(order) {
                     <div class="toggle-group">
                         <button id="acp-tab-carrier" type="button" class="toggle-btn active">
                             <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0"/></svg>
-                            <span>Assign Carrier</span>
+                            <span>Manual</span>
+                        </button>
+                        <button id="acp-tab-calc" type="button" class="toggle-btn hidden">
+                            <span>Calculate</span>
+                        </button>
+                        <button id="acp-tab-sync" type="button" class="toggle-btn hidden">
+                            <span>Sync (API)</span>
                         </button>
                         <button id="acp-tab-global" type="button" class="toggle-btn hidden">
                             <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18z"/><path stroke-linecap="round" stroke-linejoin="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 010 18M12 3a14.5 14.5 0 000 18"/></svg>
@@ -406,8 +465,8 @@ window.openAssignCarrierModal = function(order) {
                             </select>
                         </div>
                         <div>
-                            <label class="text-xs font-medium text-gray-700">AWB Number <span class="text-red-500">*</span></label>
-                            <input type="text" id="acp-awb" class="mt-1 form-input text-sm" placeholder="AWB number" required>
+                            <label class="text-xs font-medium text-gray-700">AWB Number</label>
+                            <input type="text" id="acp-awb" class="mt-1 form-input text-sm" placeholder="AWB number (blank for API sync)">
                         </div>
                         <div>
                             <label class="text-xs font-medium text-gray-700">Order Date</label>
@@ -424,6 +483,8 @@ window.openAssignCarrierModal = function(order) {
                 </form>
                 <div id="acp-response" class="hidden mt-3 p-3 text-sm rounded-md"></div>
                 </div>
+                <div id="acp-pane-calc" class="hidden"></div>
+                <div id="acp-pane-sync" class="hidden"></div>
                 <div id="acp-pane-global" class="hidden"></div>
             </div>
         `;
@@ -435,17 +496,43 @@ window.openAssignCarrierModal = function(order) {
 
         const switchTab = (tab) => {
             const isGlob = tab === 'global';
+            const isCalc = tab === 'calc' && Boolean(window.AggregatorSync?.isManagerPlus?.());
+            const isSync = tab === 'sync' && Boolean(window.AggregatorSync?.isManagerPlus?.());
+            const isCarrier = !isGlob && !isCalc && !isSync;
             const cTab = modal.querySelector('#acp-tab-carrier');
+            const caTab = modal.querySelector('#acp-tab-calc');
+            const sTab = modal.querySelector('#acp-tab-sync');
             const gTab = modal.querySelector('#acp-tab-global');
             const cPane = modal.querySelector('#acp-pane-carrier');
+            const caPane = modal.querySelector('#acp-pane-calc');
+            const sPane = modal.querySelector('#acp-pane-sync');
             const gPane = modal.querySelector('#acp-pane-global');
-            cTab?.classList.toggle('active', !isGlob);
+            cTab?.classList.toggle('active', isCarrier);
+            if (caTab && !caTab.classList.contains('hidden')) caTab.classList.toggle('active', isCalc);
+            if (sTab && !sTab.classList.contains('hidden')) sTab.classList.toggle('active', isSync);
             if (gTab && !gTab.classList.contains('hidden')) gTab.classList.toggle('active', isGlob);
-            cPane?.classList.toggle('hidden', isGlob);
+            cPane?.classList.toggle('hidden', !isCarrier);
+            caPane?.classList.toggle('hidden', !isCalc);
+            sPane?.classList.toggle('hidden', !isSync);
             gPane?.classList.toggle('hidden', !isGlob);
+            if (isCalc && modal._currentOrder?.REFERENCE && caPane) {
+                window.AggregatorSync.mountCalculator?.(caPane, modal._currentOrder.REFERENCE);
+            }
+            if (isSync && modal._currentOrder?.REFERENCE && sPane) {
+                window.AggregatorSync.mount(sPane, modal._currentOrder.REFERENCE, {
+                    onSuccess: (res) => {
+                        const cSel = modal.querySelector('#acp-carrier');
+                        const aInp = modal.querySelector('#acp-awb');
+                        if (res.carrier_code && cSel) cSel.value = res.carrier_code;
+                        if (res.final_awb && aInp) aInp.value = res.final_awb;
+                    },
+                });
+            }
         };
         modal._switchTab = switchTab;
         modal.querySelector('#acp-tab-carrier')?.addEventListener('click', () => switchTab('carrier'));
+        modal.querySelector('#acp-tab-calc')?.addEventListener('click', () => switchTab('calc'));
+        modal.querySelector('#acp-tab-sync')?.addEventListener('click', () => switchTab('sync'));
         modal.querySelector('#acp-tab-global')?.addEventListener('click', () => {
             switchTab('global');
             if (modal._currentOrder && typeof window.mountAssignGlobalForm === 'function') {
@@ -463,6 +550,14 @@ window.openAssignCarrierModal = function(order) {
             const ref       = modal.querySelector('#acp-reference')?.value || '';
             const carrier   = modal.querySelector('#acp-carrier')?.value || '';
             const awb       = (modal.querySelector('#acp-awb')?.value || '').trim();
+            if (
+                awb === '' &&
+                window.AggregatorSync?.isManagerPlus?.() &&
+                window.AggregatorSync?.isAutoSyncCarrier?.(carrier)
+            ) {
+                modal._switchTab?.('sync');
+                return;
+            }
             if (!carrier || !awb) {
                 respEl.textContent = 'Carrier and AWB Number are required.';
                 respEl.className = 'p-3 text-sm rounded-md bg-red-100 text-red-800';
@@ -521,6 +616,10 @@ window.openAssignCarrierModal = function(order) {
         && window.isGlobalShipmentOrder(order, typeof b2b2cDataMap !== 'undefined' ? b2b2cDataMap : (window._lastAcData?.B2B2C || window.appData?.B2B2C));
     const gTabBtn = modal.querySelector('#acp-tab-global');
     if (gTabBtn) gTabBtn.classList.toggle('hidden', !isGlobal);
+    const caTabBtn = modal.querySelector('#acp-tab-calc');
+    if (caTabBtn) caTabBtn.classList.toggle('hidden', !Boolean(window.AggregatorSync?.isManagerPlus?.()));
+    const sTabBtn = modal.querySelector('#acp-tab-sync');
+    if (sTabBtn) sTabBtn.classList.toggle('hidden', !Boolean(window.AggregatorSync?.isManagerPlus?.()));
     modal._switchTab?.('carrier');
 
     modal.querySelector('#acp-reference').value    = order.REFERENCE || '';

@@ -80,6 +80,10 @@ function _buildUploaderModalHTML() {
                         <input id="mu-opt-groups" type="checkbox" checked style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
                         <span style="font-size:0.875rem;color:#374151;white-space:nowrap;">Groups</span>
                     </label>
+                    <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;cursor:pointer;">
+                        <input id="mu-opt-email" type="checkbox" style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
+                        <span style="font-size:0.875rem;color:#374151;white-space:nowrap;">Email</span>
+                    </label>
                 </div>
                 <div id="main-controls-strip" style="width:100%;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;padding:8px;background-color:#e9ecef;box-sizing:border-box;">
                     <div class="upload-type-strip toggle-group" style="flex-wrap:wrap;justify-content:center;">
@@ -1047,6 +1051,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 consignee: !!document.getElementById('mu-opt-consignee')?.checked,
                 client:    document.getElementById('mu-opt-client') ? !!document.getElementById('mu-opt-client').checked : true,
                 groups:    document.getElementById('mu-opt-groups') ? !!document.getElementById('mu-opt-groups').checked : true,
+                email:     !!document.getElementById('mu-opt-email')?.checked,
             };
             try {
                 const result = await submitUpload(payload);

@@ -602,6 +602,17 @@
                         <p class="mt-1 text-sm text-gray-500">Update carrier and shipment details below.</p>
                     </div>
 
+                    <div id="ac-mode-tabs" class="flex justify-center">
+                        <div class="toggle-group">
+                            <button type="button" id="ac-tab-manual" class="toggle-btn active">Manual</button>
+                            <button type="button" id="ac-tab-calc" class="toggle-btn hidden">Calculate</button>
+                            <button type="button" id="ac-tab-sync" class="toggle-btn hidden">Sync (API)</button>
+                        </div>
+                    </div>
+
+                    <div id="ac-calc-container" class="hidden"></div>
+                    <div id="ac-sync-container" class="hidden"></div>
+
                     <form id="ac-form" class="space-y-4">
                         <!-- Notification Audience Checkboxes (defaults match config.py WA_*_CARRIER) -->
                         <div class="flex flex-wrap items-center justify-evenly sm:justify-between gap-x-3 gap-y-2 border border-gray-300 p-2 rounded">
@@ -645,9 +656,9 @@
                                     <p id="ac-carrier-error" class="text-xs text-red-500 mt-1 hidden">Please select a carrier.</p>
                                 </div>
                                 <div>
-                                    <label for="ac-awb" class="text-sm font-medium text-gray-700">AWB Number <span class="text-red-500">*</span></label>
+                                    <label for="ac-awb" class="text-sm font-medium text-gray-700">AWB Number</label>
                                     <div class="relative mt-1">
-                                        <input type="text" id="ac-awb" class="form-input w-full pr-10" placeholder="AWB number" required>
+                                        <input type="text" id="ac-awb" class="form-input w-full pr-10" placeholder="AWB number (blank for API sync)">
                                         <scan-barcode id="ac-awb-scanner" icon-only style="position:absolute;right:0.5rem;top:50%;transform:translateY(-50%);line-height:0;"></scan-barcode>
                                     </div>
                                     <p id="ac-awb-error" class="text-xs text-red-500 mt-1 hidden">AWB number is required.</p>
@@ -770,7 +781,9 @@
     <script src="jawaS/shipments.js?v=20261208"></script>
     <script src="jawaS/shipments-reports.js?v=20261208"></script>
     <script src="jawaS/assign-global.js"></script>
-    <script src="jawaS/shipments-assign-carrier-tile.js?v=20261208"></script>
+    <script src="utils/carrier_calc.js"></script>
+    <script src="jawaS/aggregator-sync.js?v=20261224"></script>
+    <script src="jawaS/shipments-assign-carrier-tile.js?v=20261224"></script>
     <script src="core/upload-api.js"></script>
     <script src="utils/docgen.js"></script>
     <script src="utils/shipment-printer.js?v=20261208"></script>

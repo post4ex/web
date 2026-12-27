@@ -63,7 +63,7 @@
                         <label class="text-xs font-medium text-gray-700">Aggregator</label>
                         <select id="${uid}-agg" class="mt-1 form-input bg-white text-sm w-full">
                             <option value="bigship">Bigship Direct</option>
-                            <option value="shiprocket">Shiprocket (Coming soon)</option>
+                            <option value="shiprocket">Shiprocket</option>
                             <option value="delhivery">Delhivery Direct (Coming soon)</option>
                         </select>
                     </div>
@@ -223,7 +223,28 @@
             }
         }
 
-        aggSel.addEventListener('change', () => loadBalance(aggSel.value));
+        async function loadWarehouses(agg) {
+            whSel.innerHTML = '<option value="">Loading warehouses...</option>';
+            try {
+                const whRes = await _apiFetch(`/api/aggregators/warehouses?aggregator=${encodeURIComponent(agg)}`);
+                const whs = whRes.data || [];
+                whSel.innerHTML = whs.length
+                    ? whs.map(w => `<option value="${_esc(w.warehouseId)}">${_esc(w.warehouseName)} (${_esc(w.pincode)} - ${_esc(w.city)})</option>`).join('')
+                    : '<option value="">No warehouse found</option>';
+            } catch (_) {
+                whSel.innerHTML = '<option value="">No warehouse found</option>';
+            }
+        }
+
+        aggSel.addEventListener('change', () => {
+            const agg = aggSel.value;
+            loadBalance(agg);
+            loadWarehouses(agg);
+            state.customOrderId = '';
+            state.selectedCourier = null;
+            execBox.classList.add('hidden');
+            msgEl.classList.add('hidden');
+        });
 
         async function loadInitial() {
             try {

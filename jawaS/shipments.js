@@ -877,7 +877,7 @@ function renderShipmentDetails(order) {
     const d = [
         {l:'Mode',      v:mode},          {l:'Zone',      v:order.ZONE},
         {l:'TAT',       v:order.TAT},      {l:'Wt(kg)',    v:order.WEIGHT},
-        {l:'ChgWt(kg)', v:order.CHG_WT},   {l:'Pcs',       v:order.PIECS},
+        {l:'ChgWt(kg)', v:order.CHG_WT != null && order.CHG_WT !== '' ? parseFloat(order.CHG_WT).toFixed(2) : order.CHG_WT},   {l:'Pcs',       v:order.PIECS},
         {l:'Value',     v:order.VALUE},    {l:'COD',       v:order.COD},
         {l:'ToPay',     v:order.TOPAY},    {l:'FOV',       v:order.FOV}
     ];
@@ -939,8 +939,8 @@ function renderShipmentDetails(order) {
             prods.length > 0 ? `Products: Value: ${order.VALUE || 'N/A'}` : null,
             ...prods.map(p => `  ${p.PRODUCT || 'N/A'} | Doc: ${p.DOC_NUMBER || 'N/A'} | Amt: ${p.AMOUNT || 0}`),
             boxes.length > 0 ? `` : null,
-            boxes.length > 0 ? `Boxes:  Pcs: ${order.PIECS || 'N/A'},  Wt: ${order.WEIGHT || 'N/A'} kg, Chg: ${totalChgWt.toFixed(1)} kg` : null,
-            ...boxes.map(b => `  Box#${b.BOX_NUM || 'N/A'} | Wt:${b.WEIGHT || 0} | ${parseFloat(b.LENGTH)||0}x${parseFloat(b.BREADTH)||0}x${parseFloat(b.HIGHT)||0} | ChgWt:${parseFloat(b.CHG_WT||0).toFixed(2)}`),
+            boxes.length > 0 ? `Boxes:  Pcs: ${order.PIECS || 'N/A'},  Wt: ${order.WEIGHT ? parseFloat(order.WEIGHT).toFixed(2) : 'N/A'} kg, Chg: ${totalChgWt.toFixed(2)} kg` : null,
+            ...boxes.map(b => `  Box#${b.BOX_NUM || 'N/A'} | Wt:${parseFloat(b.WEIGHT || 0).toFixed(2)} | ${parseFloat(b.LENGTH)||0}x${parseFloat(b.BREADTH)||0}x${parseFloat(b.HIGHT)||0} | ChgWt:${parseFloat(b.CHG_WT||0).toFixed(2)}`),
             (() => {
                 const last = (window._lastTrackingResult?.movements || [])[0];
                 if (!last?.activity) return null;

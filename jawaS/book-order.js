@@ -453,6 +453,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 </div>
                 ${c.warnings?.length ? `<div class="bg-amber-50 border border-amber-200 text-amber-800 rounded p-2 text-xs">${c.warnings.join('<br>')}</div>` : ''}
                 ${othersHtml}
+                <div id="srLiveRatesBox" class="border-t border-gray-200 pt-3 mt-2">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold text-sky-700 uppercase tracking-wider">Shiprocket Live Rates</span>
+                        <span id="srLiveRatesStatus" class="text-[11px] text-gray-400">Checking...</span>
+                    </div>
+                    <div id="srLiveRatesList" class="space-y-2 text-xs text-gray-500">Loading live Shiprocket rates...</div>
+                </div>
             `;
 
             body.querySelectorAll('.switch-carrier-cost-btn').forEach(btn => {
@@ -465,6 +472,72 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 });
             });
+
+            // Async fetch Shiprocket live rates (non-blocking — does not affect local CarrierCalc)
+            const srcPin = String(selectedContacts.sender?.PINCODE || '').trim();
+            const dstPin = String(selectedContacts.receiver?.PINCODE || '').trim();
+            const srList = document.getElementById('srLiveRatesList');
+            const srStatus = document.getElementById('srLiveRatesStatus');
+            if (srList && srStatus) {
+                if (!srcPin || !dstPin || !(actualWgt > 0)) {
+                    srStatus.textContent = '—';
+                    srList.innerHTML = '<div class="text-gray-400 text-center py-1">Origin/dest pincode &amp; weight required for Shiprocket rates.</div>';
+                } else {
+                    const b0 = consignmentBoxes[0] || {};
+                    const token = typeof getSessionId === 'function' ? getSessionId() : '';
+                    const reqBody = {
+                        aggregator: 'shiprocket',
+                        pickup_postcode: srcPin,
+                        delivery_postcode: dstPin,
+                        weight: actualWgt,
+                        cod: document.getElementById('payment_cod')?.checked ? 1 : 0,
+                        length: parseFloat(b0.length || b0.LENGTH) || null,
+                        breadth: parseFloat(b0.breadth || b0.BREADTH) || null,
+                        height: parseFloat(b0.height || b0.HIGHT) || null,
+                        declared_value: parseFloat(summaryTotals.totalAmount || 0) || 0,
+                    };
+                    fetch('/api/aggregators/calculate-raw', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                        },
+                        body: JSON.stringify(reqBody),
+                        cache: 'no-store',
+                    })
+                        .then(r => r.json().then(j => ({ ok: r.ok, j })))
+                        .then(({ ok, j }) => {
+                            if (!ok || j.status === 'error') throw new Error(j.detail || j.message || 'Failed');
+                            const list = (j.data && j.data.rates) || [];
+                            srStatus.textContent = `${list.length} option(s)`;
+                            if (!list.length) {
+                                srList.innerHTML = '<div class="text-gray-400 text-center py-1">No serviceable Shiprocket couriers for this route.</div>';
+                                return;
+                            }
+                            srList.innerHTML = list.map((r, i) => `
+                                <div class="p-2.5 rounded-lg border ${i === 0 ? 'border-sky-300 bg-sky-50/50' : 'border-gray-200 bg-gray-50/70'}">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <span class="font-bold text-gray-900 text-xs">${String(r.courierName || 'Courier')}</span>
+                                            <span class="text-[10px] text-gray-500 ml-1">${String(r.courierType || 'Surface')}</span>
+                                            ${i === 0 ? '<span class="ml-1 text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-semibold">Lowest</span>' : ''}
+                                        </div>
+                                        <span class="font-mono font-bold text-sm text-sky-700 shrink-0">₹${Number(r.totalCharge || 0).toFixed(2)}</span>
+                                    </div>
+                                    <div class="text-[11px] text-gray-500 font-mono mt-1 flex flex-wrap gap-x-2">
+                                        <span>ChgWt:${r.weight ?? '—'}kg</span>
+                                        <span>Fr:₹${Number(r.courierCharge || 0).toFixed(2)}</span>
+                                        ${Number(r.codCharges || 0) > 0 ? `<span>COD:₹${Number(r.codCharges).toFixed(2)}</span>` : ''}
+                                        ${r.etd ? `<span>ETD:${String(r.etd)}</span>` : ''}
+                                    </div>
+                                </div>`).join('');
+                        })
+                        .catch(err => {
+                            srStatus.textContent = 'Error';
+                            srList.innerHTML = `<div class="text-red-600 text-xs py-1">Shiprocket error: ${String(err.message || err)}</div>`;
+                        });
+                }
+            }
         }
         modal.classList.remove('hidden');
         document.body.style.overflow = 'hidden';

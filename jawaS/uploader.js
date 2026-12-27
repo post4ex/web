@@ -1427,6 +1427,7 @@ for (let i = 0; i < rows.length; i++) {
         consignee: !!document.getElementById('up-opt-consignee')?.checked,
         client:    document.getElementById('up-opt-client') ? !!document.getElementById('up-opt-client').checked : true,
         groups:    document.getElementById('up-opt-groups') ? !!document.getElementById('up-opt-groups').checked : true,
+        email:     !!document.getElementById('up-opt-email')?.checked,
     };
 
     try {

@@ -385,6 +385,8 @@
         ['DELETE', '/api/deleteB2B2C',      'b2b2c_write',    _ident.b2b2cUid,      'Delete contact'],
         ['POST',   '/api/writeBranch',      'branch_write',   _ident.branchScope,   'Save branch'],
         ['POST',   '/api/deleteBranch',     'branch_write',   _ident.branchScope,   'Delete branch'],
+        ['POST',   '/api/branch/gmail-pass','branch_write',   _ident.branchScope,   'Update Gmail SMTP password'],
+        ['POST',   '/api/branch/api-creds', 'branch_write',   _ident.branchScope,   'Update branch API credentials'],
         ['POST',   '/api/writeMode',        'mode_write',     _ident.modeWrite,     'Save mode'],
         ['POST',   '/api/deleteMode',       'mode_write',     _ident.modeDelete,    'Delete mode'],
         ['POST',   '/api/writeCarrier',     'carrier_write',  _ident.carrierWrite,  'Save carrier'],
