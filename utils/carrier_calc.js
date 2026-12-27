@@ -204,7 +204,9 @@ const CarrierCalc = (() => {
         const weightChange = _num(carrierDetails.WEIGHT_CHANGE ?? extraRules.weight_change, 0);
         let weightCeiling;
         if (modeShort === 'E' || modeShort === 'P') {
-            if (chgWt <= 0.25) {
+            if (chgWt <= 0.1 && rateMap[`${code}${modeShort}0.1`]?.[zoneKey] != null) {
+                weightCeiling = 0.1;
+            } else if (chgWt <= 0.25) {
                 weightCeiling = 0.25;
             } else if (weightChange > 0 && chgWt > weightChange) {
                 weightCeiling = Math.ceil(chgWt);
@@ -229,6 +231,10 @@ const CarrierCalc = (() => {
                     rateUid = `${code}${modeShort}3`;
                     appliedRate = _num(p3Row[zoneKey]);
                     buyFreight = weightCeiling * appliedRate;
+                } else if (weightCeiling <= 0.1 && rateMap[`${code}${modeShort}0.1`]?.[zoneKey] != null) {
+                    rateUid = `${code}${modeShort}0.1`;
+                    appliedRate = _num(rateMap[rateUid][zoneKey]);
+                    buyFreight = appliedRate;
                 } else if (weightCeiling <= 0.25 && rateMap[`${code}${modeShort}0.25`]?.[zoneKey] != null) {
                     rateUid = `${code}${modeShort}0.25`;
                     appliedRate = _num(rateMap[rateUid][zoneKey]);
@@ -252,7 +258,8 @@ const CarrierCalc = (() => {
                 const thresholds = [1, 2, 3, 10, 25, 50, 100, 500, 1000];
                 let selectedThreshold = thresholds[0];
                 for (const t of thresholds) {
-                    if (weightCeiling >= t && rateMap[`${code}${modeShort}${t}`]?.[zoneKey] != null) {
+                    const matches = t >= 10 ? weightCeiling > t : weightCeiling >= t;
+                    if (matches && rateMap[`${code}${modeShort}${t}`]?.[zoneKey] != null) {
                         selectedThreshold = t;
                     }
                 }
