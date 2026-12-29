@@ -627,12 +627,33 @@
             msgEl.classList.remove('hidden');
         }
 
+        async function loadCalcAggData(agg) {
+            walletEl.textContent = 'Wallet: ...';
+            whSel.innerHTML = '<option value="">Loading warehouses...</option>';
+            resEl.innerHTML = '';
+            resEl.classList.add('hidden');
+            msgEl.classList.add('hidden');
+            const [whRes, balRes] = await Promise.all([
+                _apiFetch(`/api/aggregators/warehouses?aggregator=${encodeURIComponent(agg)}`).catch(() => ({ data: [] })),
+                _apiFetch(`/api/aggregators/balance?aggregator=${encodeURIComponent(agg)}`).catch(() => ({ data: {} })),
+            ]);
+            const whs = whRes.data || [];
+            whSel.innerHTML = whs.length
+                ? whs.map(w => `<option value="${_esc(w.warehouseId)}">${_esc(w.warehouseName)} (${_esc(w.pincode)})</option>`).join('')
+                : '<option value="">Order Origin Pincode</option>';
+            const b = balRes.data || {};
+            walletEl.textContent = `Wallet: ${b.currency || '₹'}${b.balance_display ?? '—'}`;
+        }
+
+        aggSel.addEventListener('change', () => {
+            loadCalcAggData(aggSel.value);
+        });
+
         async function init() {
             try {
-                const [prevRes, whRes, balRes] = await Promise.all([
+                const [prevRes] = await Promise.all([
                     _apiFetch(`/api/aggregators/order-preview?reference=${encodeURIComponent(reference)}`),
-                    _apiFetch('/api/aggregators/warehouses?aggregator=bigship'),
-                    _apiFetch('/api/aggregators/balance?aggregator=bigship').catch(() => ({ data: {} })),
+                    loadCalcAggData(aggSel.value),
                 ]);
                 const p = prevRes.data || {};
                 const segLabel = p.segment_type === 'domestic_b2b' ? 'B2B' : 'B2C';
@@ -642,12 +663,6 @@
                         <span class="px-2 py-0.5 rounded bg-sky-600 text-white font-semibold">${segLabel}</span>
                     </div>
                     <div class="mt-1 text-slate-600">${_esc(p.consignor?.pincode)} → ${_esc(p.consignee?.city)} (${_esc(p.consignee?.pincode)})</div>`;
-                const whs = whRes.data || [];
-                whSel.innerHTML = whs.length
-                    ? whs.map(w => `<option value="${_esc(w.warehouseId)}">${_esc(w.warehouseName)} (${_esc(w.pincode)})</option>`).join('')
-                    : '<option value="">Order Origin Pincode</option>';
-                const b = balRes.data || {};
-                walletEl.textContent = `Wallet: ${b.currency || '₹'}${b.balance_display ?? '—'}`;
             } catch (err) {
                 showMsg(`Init error: ${_esc(err.message)}`, 'error');
             }
