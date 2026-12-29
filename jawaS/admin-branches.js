@@ -350,6 +350,7 @@ const AdminBranches = (() => {
                         ${[
                             { id: 'shiprocket', label: 'Shiprocket API', set: !!b.SHIPROCKET_API_SET },
                             { id: 'bigship',    label: 'Bigship API',    set: !!b.BIGSHIP_API_SET },
+                            { id: 'nimbuspost', label: 'NimbusPost API', set: !!b.NIMBUSPOST_API_SET },
                             { id: 'skart',      label: 'Skart API',      set: !!b.SKART_API_SET },
                         ].map(p => `
                         <div class="flex flex-wrap items-center gap-2">
@@ -917,6 +918,14 @@ const AdminBranches = (() => {
                     { key: 'username', label: 'Username / Email', type: 'email', placeholder: 'user@domain.com' },
                     { key: 'password', label: 'Password', type: 'password', placeholder: 'Enter password' },
                     { key: 'access_key', label: 'Access Key', type: 'password', placeholder: 'Enter access key' },
+                ],
+            },
+            nimbuspost: {
+                title: 'NimbusPost v2 API Credentials',
+                flag: 'NIMBUSPOST_API_SET',
+                fields: [
+                    { key: 'api_key', label: 'API Key', type: 'text', placeholder: 'npk_...' },
+                    { key: 'api_secret', label: 'API Secret', type: 'password', placeholder: 'Enter API secret' },
                 ],
             },
             skart: {

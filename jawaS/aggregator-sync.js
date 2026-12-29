@@ -64,6 +64,7 @@
                         <select id="${uid}-agg" class="mt-1 form-input bg-white text-sm w-full">
                             <option value="bigship">Bigship Direct</option>
                             <option value="shiprocket">Shiprocket</option>
+                            <option value="nimbuspost">NimbusPost v2</option>
                             <option value="delhivery">Delhivery Direct (Coming soon)</option>
                         </select>
                     </div>
@@ -323,8 +324,9 @@
 
         saveBtn.addEventListener('click', async () => {
             const agg = aggSel.value;
-            const whId = parseInt(whSel.value, 10);
-            if (agg === 'bigship' && !whId) {
+            const whRaw = String(whSel.value || '').trim();
+            const whId = /^\d+$/.test(whRaw) ? parseInt(whRaw, 10) : whRaw;
+            if ((agg === 'bigship' || agg === 'nimbuspost') && !whId) {
                 showMsg('Please select a Pickup Warehouse first.', 'error');
                 return;
             }
@@ -493,6 +495,7 @@
                         <select id="${uid}-agg" class="mt-1 form-input bg-white text-sm w-full">
                             <option value="bigship">Bigship Direct</option>
                             <option value="shiprocket">Shiprocket</option>
+                            <option value="nimbuspost">NimbusPost v2</option>
                         </select>
                     </div>
                     <div>
@@ -673,10 +676,11 @@
             calcBtn.disabled = true;
             calcBtn.textContent = 'Calculating...';
             try {
+                const whRaw = String(whSel.value || '').trim();
                 const res = await _apiFetch('/api/aggregators/calculate', 'POST', {
                     aggregator: aggSel.value,
                     reference,
-                    warehouse_id: parseInt(whSel.value, 10) || null,
+                    warehouse_id: whRaw ? (/^\d+$/.test(whRaw) ? parseInt(whRaw, 10) : whRaw) : null,
                     segment_type: segSel.value || null,
                     risk_type_id: parseInt(riskSel.value, 10) || 2,
                 });
