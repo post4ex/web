@@ -146,7 +146,24 @@
             segmentType: '',
             selectedCourier: null,
             walletBalance: null,
+            isReassign: false,
+            rates: [],
         };
+
+        function _adjustedTotal(r, riskTypeId) {
+            const rawTotal = parseFloat(r.total ?? r.total_freight ?? r.totalCharge ?? 0) || 0;
+            const defaultRisk = parseFloat(r.riskCharge ?? r.riskType ?? 0) || 0;
+            const riskCharges = Array.isArray(r.riskCharges) ? r.riskCharges : [];
+            if (!riskCharges.length) return { total: rawTotal, risk: defaultRisk, hasRiskOptions: false };
+            const matched = riskCharges.find(rc => parseInt(rc.typeId || 0, 10) === parseInt(riskTypeId || 2, 10));
+            if (!matched) return { total: rawTotal, risk: defaultRisk, hasRiskOptions: true };
+            const selectedRisk = parseFloat(matched.chargeValue || 0) || 0;
+            return {
+                total: Math.round((rawTotal - defaultRisk + selectedRisk) * 100) / 100,
+                risk: selectedRisk,
+                hasRiskOptions: true,
+            };
+        }
 
         function showMsg(text, tone = 'info') {
             const cls = tone === 'error'
@@ -160,25 +177,32 @@
         }
 
         function renderRates(rates) {
+            state.rates = Array.isArray(rates) ? rates : [];
             state.selectedCourier = null;
             execBtn.disabled = true;
             draftIdEl.textContent = `Draft ID: ${state.customOrderId} (${state.segmentType})`;
-            if (!rates || !rates.length) {
+            const riskId = parseInt(riskSel.value, 10) || 2;
+            if (!state.rates.length) {
                 ratesEl.innerHTML = '<div class="text-sm text-gray-500 p-2">No serviceable couriers returned.</div>';
             } else {
-                ratesEl.innerHTML = rates.map((r, idx) => {
+                ratesEl.innerHTML = state.rates.map((r, idx) => {
                     const cid = r.courierId ?? r.courier_partner_id ?? '';
                     const cname = r.courierName || 'Courier';
-                    const total = r.total ?? r.total_freight ?? r.totalCharge ?? '0';
+                    const adj = _adjustedTotal(r, riskId);
+                    const total = adj.total.toFixed(2);
+                    const base = parseFloat(r.base_freight ?? r.courierCharge ?? 0) || 0;
                     const tat = r.tat ? `${r.tat}d` : '—';
                     const zone = r.zone || '';
+                    const riskNote = adj.hasRiskOptions
+                        ? ` · Base: ₹${base.toFixed(2)} · Risk: ₹${adj.risk.toFixed(2)}`
+                        : '';
                     return `
                     <label class="flex items-center justify-between gap-3 p-2.5 rounded border border-gray-200 hover:border-sky-400 cursor-pointer">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <input type="radio" name="${uid}-courier" value="${idx}" class="h-4 w-4 text-sky-600">
                             <div class="min-w-0">
                                 <div class="font-semibold text-sm text-gray-800 truncate">${_esc(cname)}</div>
-                                <div class="text-xs text-gray-500">${_esc(r.courierType || 'Surface')} · TAT: ${_esc(tat)} ${zone ? '· ' + _esc(zone) : ''}</div>
+                                <div class="text-xs text-gray-500">${_esc(r.courierType || 'Surface')} · TAT: ${_esc(tat)} ${zone ? '· ' + _esc(zone) : ''}${riskNote}</div>
                             </div>
                         </div>
                         <div class="text-right shrink-0">
@@ -190,8 +214,8 @@
 
                 ratesEl.querySelectorAll(`input[name="${uid}-courier"]`).forEach(radio => {
                     radio.addEventListener('change', () => {
-                        const r = rates[parseInt(radio.value, 10)];
-                        const totalVal = parseFloat(r.total ?? r.total_freight ?? r.totalCharge ?? 0) || 0;
+                        const r = state.rates[parseInt(radio.value, 10)];
+                        const totalVal = _adjustedTotal(r, parseInt(riskSel.value, 10) || 2).total;
                         state.selectedCourier = {
                             courierId: String(r.courierId ?? r.courier_partner_id ?? ''),
                             courierName: String(r.courierName || ''),
@@ -208,6 +232,12 @@
             }
             execBox.classList.remove('hidden');
         }
+
+        riskSel.addEventListener('change', () => {
+            if (state.customOrderId && state.rates.length) {
+                renderRates(state.rates);
+            }
+        });
 
         async function loadBalance(agg) {
             if (!walletEl) return;
@@ -254,6 +284,7 @@
                     loadBalance(aggSel.value),
                 ]);
                 const p = prevRes.data || {};
+                state.isReassign = !!p.is_reassign;
                 const segLabel = p.segment_type === 'domestic_b2b' ? 'B2B (LRN)' : 'B2C (AWB)';
                 previewEl.innerHTML = `
                     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -323,6 +354,13 @@
             execBtn.disabled = true;
             execBtn.textContent = 'Executing & manifesting...';
             try {
+                let writeToken = '';
+                if (state.isReassign && typeof window.OtpGate !== 'undefined') {
+                    writeToken = await window.OtpGate.ask(
+                        { otp_type: 'order_write', label: 'Re-assign carrier (2FA/OTP)' },
+                        reference
+                    );
+                }
                 const res = await _apiFetch('/api/aggregators/execute-carrier', 'POST', {
                     aggregator: aggSel.value,
                     reference,
@@ -331,6 +369,7 @@
                     courier_name: state.selectedCourier.courierName,
                     segment_type: state.segmentType || null,
                     risk_type_id: parseInt(riskSel.value, 10) || 2,
+                    write_token: writeToken,
                 });
                 const d = res.data || {};
                 const labelLink = d.label_url
