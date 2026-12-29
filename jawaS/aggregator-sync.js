@@ -147,8 +147,14 @@
             selectedCourier: null,
             walletBalance: null,
             isReassign: false,
+            isManifested: false,
             rates: [],
         };
+
+        function _syncDelBtn() {
+            if (!delBtn) return;
+            delBtn.textContent = state.isManifested ? 'Cancel Manifested Order' : 'Delete Draft';
+        }
 
         function _adjustedTotal(r, riskTypeId) {
             const rawTotal = parseFloat(r.total ?? r.total_freight ?? r.totalCharge ?? 0) || 0;
@@ -335,6 +341,8 @@
                 const d = res.data || {};
                 state.customOrderId = d.custom_order_id || '';
                 state.segmentType = d.segment_type || '';
+                state.isManifested = false;
+                _syncDelBtn();
                 renderRates(d.rates || []);
                 showMsg(
                     `${d.reused_draft ? 'Existing draft reused' : 'Draft order saved'} (<b>${_esc(state.customOrderId)}</b>). Select a courier to manifest.`,
@@ -372,6 +380,8 @@
                     write_token: writeToken,
                 });
                 const d = res.data || {};
+                state.isManifested = true;
+                _syncDelBtn();
                 const labelLink = d.label_url
                     ? ` <a href="${_esc(d.label_url)}" target="_blank" rel="noopener" class="underline font-semibold ml-2">Download Label PDF</a>`
                     : '';
@@ -393,29 +403,67 @@
         delBtn.addEventListener('click', async () => {
             if (!state.customOrderId) return;
             msgEl.classList.add('hidden');
-            delBtn.disabled = true;
-            delBtn.textContent = 'Deleting...';
-            try {
+
+            async function _doDelete(confirmCancel, writeToken) {
                 const delRes = await _apiFetch('/api/aggregators/delete-draft', 'POST', {
                     aggregator: aggSel.value,
                     reference,
                     custom_order_id: state.customOrderId,
+                    confirm_cancel: !!confirmCancel,
+                    write_token: writeToken || '',
                 });
                 const dd = delRes.data || {};
                 state.customOrderId = '';
                 state.selectedCourier = null;
+                state.isManifested = false;
+                _syncDelBtn();
                 ratesEl.innerHTML = '';
                 execBox.classList.add('hidden');
                 if (dd.remote_cancelled) {
-                    showMsg(`Draft cancelled on Bigship and local cache cleared. (${_esc(dd.remote_message || 'OK')})`, 'success');
+                    showMsg(`Order cancelled on ${_esc(aggSel.value)} and local cache cleared. (${_esc(dd.remote_message || 'OK')})`, 'success');
                 } else {
-                    showMsg(`Local draft cleared. Bigship: ${_esc(dd.remote_message || 'Not cancelled remotely')}`, 'info');
+                    showMsg(`Local draft cleared. ${_esc(dd.remote_message || 'Draft was not manifested.')}`, 'info');
+                }
+            }
+
+            async function _confirmAndCancel(reasonText) {
+                const ok = window.confirm(
+                    `WARNING: ${reasonText || 'This order is already MANIFESTED.'}\n\nContinuing will CANCEL the live shipment on ${aggSel.value}. Are you sure?`
+                );
+                if (!ok) return;
+                let writeToken = '';
+                if (typeof window.OtpGate !== 'undefined') {
+                    writeToken = await window.OtpGate.ask(
+                        { otp_type: 'order_write', label: 'Cancel manifested order (2FA/OTP)' },
+                        reference
+                    );
+                }
+                await _doDelete(true, writeToken);
+            }
+
+            delBtn.disabled = true;
+            delBtn.textContent = state.isManifested ? 'Cancelling...' : 'Deleting...';
+            try {
+                if (state.isManifested) {
+                    await _confirmAndCancel('This order is already MANIFESTED.');
+                } else {
+                    try {
+                        await _doDelete(false, '');
+                    } catch (innerErr) {
+                        const msg = String(innerErr?.message || '');
+                        if (msg.toUpperCase().includes('MANIFESTED')) {
+                            state.isManifested = true;
+                            await _confirmAndCancel(msg);
+                        } else {
+                            throw innerErr;
+                        }
+                    }
                 }
             } catch (err) {
                 showMsg(`Delete Draft failed: ${_esc(err.message)}`, 'error');
             } finally {
                 delBtn.disabled = false;
-                delBtn.textContent = 'Delete Draft';
+                _syncDelBtn();
             }
         });
 
