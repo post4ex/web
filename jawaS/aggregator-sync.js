@@ -364,23 +364,42 @@
             execBtn.disabled = true;
             execBtn.textContent = 'Executing & manifesting...';
             try {
-                let writeToken = '';
+                async function _doExec(writeToken) {
+                    return _apiFetch('/api/aggregators/execute-carrier', 'POST', {
+                        aggregator: aggSel.value,
+                        reference,
+                        custom_order_id: state.customOrderId,
+                        courier_id: state.selectedCourier.courierId,
+                        courier_name: state.selectedCourier.courierName,
+                        segment_type: state.segmentType || null,
+                        risk_type_id: parseInt(riskSel.value, 10) || 2,
+                        write_token: writeToken || '',
+                    });
+                }
+                let res;
                 if (state.isReassign && typeof window.OtpGate !== 'undefined') {
-                    writeToken = await window.OtpGate.ask(
-                        { otp_type: 'order_write', label: 'Re-assign carrier (2FA/OTP)' },
+                    const wt = await window.OtpGate.ask(
+                        { otp_type: 'order_write', title: 'Re-assign Carrier (2FA / OTP)' },
                         reference
                     );
+                    res = await _doExec(wt);
+                } else {
+                    try {
+                        res = await _doExec('');
+                    } catch (innerErr) {
+                        const m = String(innerErr?.message || '').toUpperCase();
+                        if ((m.includes('2FA') || m.includes('OTP')) && typeof window.OtpGate !== 'undefined') {
+                            state.isReassign = true;
+                            const wt = await window.OtpGate.ask(
+                                { otp_type: 'order_write', title: 'Re-assign Carrier (2FA / OTP)' },
+                                reference
+                            );
+                            res = await _doExec(wt);
+                        } else {
+                            throw innerErr;
+                        }
+                    }
                 }
-                const res = await _apiFetch('/api/aggregators/execute-carrier', 'POST', {
-                    aggregator: aggSel.value,
-                    reference,
-                    custom_order_id: state.customOrderId,
-                    courier_id: state.selectedCourier.courierId,
-                    courier_name: state.selectedCourier.courierName,
-                    segment_type: state.segmentType || null,
-                    risk_type_id: parseInt(riskSel.value, 10) || 2,
-                    write_token: writeToken,
-                });
                 const d = res.data || {};
                 state.isManifested = true;
                 _syncDelBtn();
@@ -436,7 +455,7 @@
                 let writeToken = '';
                 if (typeof window.OtpGate !== 'undefined') {
                     writeToken = await window.OtpGate.ask(
-                        { otp_type: 'order_write', label: 'Cancel manifested order (2FA/OTP)' },
+                        { otp_type: 'order_write', title: 'Cancel Manifested Order (2FA / OTP)' },
                         reference
                     );
                 }
