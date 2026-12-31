@@ -1008,12 +1008,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const isTopay = !!document.getElementById('payment_topay')?.checked;
         const isCod   = !!document.getElementById('payment_cod')?.checked;
+        const isClientConsignee = String(targetClient?.B2B2C_TYPE || '').trim().toUpperCase() === 'CONSIGNEE';
         const cnorMobile = selectedContacts.sender?.MOBILE || '';
         const cnorIsExternal = !!_phoneTail10(cnorMobile) && !_isConsignorInAlerts(cnorMobile, targetClient?.WP_ALERTS);
 
         if (optFrightZero) optFrightZero.checked = !isTopay;
         if (optConsignor)  optConsignor.checked  = cnorIsExternal;
-        if (optConsignee)  optConsignee.checked  = isTopay || isCod;
+        if (optConsignee)  optConsignee.checked  = isTopay || isCod || isClientConsignee;
 
         if (!targetClient || !targetClient.CODE) {
             if (optGroups) optGroups.checked = false;
