@@ -126,11 +126,11 @@ window.mountAssignGlobalForm = function(containerEl, order, opts = {}) {
                         <span class="text-sm text-gray-700 whitespace-nowrap">Consignee</span>
                     </label>
                     <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
-                        <input data-ag="opt-client" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded" checked>
+                        <input data-ag="opt-client" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded">
                         <span class="text-sm text-gray-700 whitespace-nowrap">Client</span>
                     </label>
                     <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
-                        <input data-ag="opt-groups" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded" checked>
+                        <input data-ag="opt-groups" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded">
                         <span class="text-sm text-gray-700 whitespace-nowrap">Groups</span>
                     </label>
                 </div>
@@ -269,11 +269,12 @@ window.mountAssignGlobalForm = function(containerEl, order, opts = {}) {
 
     const run = async (dryRun) => {
         const manualAwb = (intlAwbEl?.value || '').trim();
+        const agClient = !!containerEl.querySelector('[data-ag="opt-client"]')?.checked;
+        const agGroups = !!containerEl.querySelector('[data-ag="opt-groups"]')?.checked;
         const notify = {
             consignor: !!containerEl.querySelector('[data-ag="opt-consignor"]')?.checked,
             consignee: !!containerEl.querySelector('[data-ag="opt-consignee"]')?.checked,
-            client:    !!containerEl.querySelector('[data-ag="opt-client"]')?.checked,
-            groups:    !!containerEl.querySelector('[data-ag="opt-groups"]')?.checked,
+            ...(agClient || agGroups ? { client: agClient, groups: agGroups } : {}),
         };
         submitBtn.disabled = true;
         if (previewBtn) previewBtn.disabled = true;
@@ -374,12 +375,15 @@ function initAssignGlobalTile(data) {
 
     // WhatsApp audience checkboxes (same set as Assign Carrier). Backend
     // _send_carrier_assigned_wa gates every target type on this payload.
-    const _collectAgNotify = () => ({
-        consignor: !!document.getElementById('ag-opt-consignor')?.checked,
-        consignee: !!document.getElementById('ag-opt-consignee')?.checked,
-        client:    document.getElementById('ag-opt-client') ? !!document.getElementById('ag-opt-client').checked : true,
-        groups:    document.getElementById('ag-opt-groups') ? !!document.getElementById('ag-opt-groups').checked : true,
-    });
+    const _collectAgNotify = () => {
+        const agc = !!document.getElementById('ag-opt-client')?.checked;
+        const agg = !!document.getElementById('ag-opt-groups')?.checked;
+        return {
+            consignor: !!document.getElementById('ag-opt-consignor')?.checked,
+            consignee: !!document.getElementById('ag-opt-consignee')?.checked,
+            ...(agc || agg ? { client: agc, groups: agg } : {}),
+        };
+    };
 
     if (!form || !listEl) return;
 

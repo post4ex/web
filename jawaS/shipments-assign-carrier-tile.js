@@ -373,11 +373,12 @@ function initAssignCarrierTile(data) {
                     fields[name] = el.value;
                 }
             });
+            const acClient = document.getElementById('ac-opt-client')?.checked;
+            const acGroups = document.getElementById('ac-opt-groups')?.checked;
             fields.notify = {
                 consignor: !!document.getElementById('ac-opt-consignor')?.checked,
                 consignee: !!document.getElementById('ac-opt-consignee')?.checked,
-                client:    document.getElementById('ac-opt-client') ? !!document.getElementById('ac-opt-client').checked : true,
-                groups:    document.getElementById('ac-opt-groups') ? !!document.getElementById('ac-opt-groups').checked : true,
+                ...(acClient || acGroups ? { client: !!acClient, groups: !!acGroups } : {}),
             };
 
             try {
@@ -445,11 +446,11 @@ window.openAssignCarrierModal = function(order) {
                             <span class="text-sm text-gray-700 whitespace-nowrap">Consignee</span>
                         </label>
                         <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
-                            <input id="acp-opt-client" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded" checked>
+                            <input id="acp-opt-client" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded">
                             <span class="text-sm text-gray-700 whitespace-nowrap">Client</span>
                         </label>
                         <label class="inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1">
-                            <input id="acp-opt-groups" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded" checked>
+                            <input id="acp-opt-groups" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded">
                             <span class="text-sm text-gray-700 whitespace-nowrap">Groups</span>
                         </label>
                     </div>
@@ -569,11 +570,12 @@ window.openAssignCarrierModal = function(order) {
             const td = modal.querySelector('#acp-transit-date')?.value;
             if (od) { const ms = toUnix(od); if (ms) fields.ORDER_DATE = ms; }
             if (td) { const ms = toUnix(td); if (ms) fields.TRANSIT_DATE = ms; }
+            const acpClient = !!modal.querySelector('#acp-opt-client')?.checked;
+            const acpGroups = !!modal.querySelector('#acp-opt-groups')?.checked;
             fields.notify = {
                 consignor: !!modal.querySelector('#acp-opt-consignor')?.checked,
                 consignee: !!modal.querySelector('#acp-opt-consignee')?.checked,
-                client:    !!modal.querySelector('#acp-opt-client')?.checked,
-                groups:    !!modal.querySelector('#acp-opt-groups')?.checked,
+                ...(acpClient || acpGroups ? { client: acpClient, groups: acpGroups } : {}),
             };
 
             submitBtn.disabled = true;

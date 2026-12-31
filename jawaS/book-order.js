@@ -861,6 +861,31 @@ document.addEventListener('DOMContentLoaded', () => {
         return (today - d) > 86400000;
     }
 
+    function _phoneTail10(v) {
+        const d = String(v || '').replace(/\D/g, '');
+        return d.length >= 10 ? d.slice(-10) : d;
+    }
+
+    function _parseListJs(val) {
+        if (!val) return [];
+        if (Array.isArray(val)) return val.map(v => String(v || '').trim()).filter(Boolean);
+        const s = String(val).trim();
+        if (!s || s === '[]' || s === 'null' || s === 'undefined') return [];
+        if (s.startsWith('[')) {
+            try {
+                const parsed = JSON.parse(s);
+                if (Array.isArray(parsed)) return parsed.map(v => String(v || '').trim()).filter(Boolean);
+            } catch { /* fall through */ }
+        }
+        return s.split(',').map(v => v.trim()).filter(Boolean);
+    }
+
+    function _isConsignorInAlerts(cnorMobile, wpAlerts) {
+        const cTail = _phoneTail10(cnorMobile);
+        if (!cTail) return false;
+        return _parseListJs(wpAlerts).some(a => _phoneTail10(a) === cTail);
+    }
+
     function _syncBookingNotifyCheckboxes(client) {
         const targetClient  = client !== undefined ? client : selectedCustomerDetails;
         const optFrightZero = document.getElementById('opt_fright_zero');
@@ -880,9 +905,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const isTopay = !!document.getElementById('payment_topay')?.checked;
         const isCod   = !!document.getElementById('payment_cod')?.checked;
+        const cnorMobile = selectedContacts.sender?.MOBILE || '';
+        const cnorIsExternal = !!_phoneTail10(cnorMobile) && !_isConsignorInAlerts(cnorMobile, targetClient?.WP_ALERTS);
 
         if (optFrightZero) optFrightZero.checked = !isTopay;
-        if (optConsignor)  optConsignor.checked  = true;
+        if (optConsignor)  optConsignor.checked  = cnorIsExternal;
         if (optConsignee)  optConsignee.checked  = isTopay || isCod;
 
         if (!targetClient || !targetClient.CODE) {
@@ -929,6 +956,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     originPincodeInput.value = contactDetails.PINCODE || '';
                     selectedContacts.sender = contactDetails;
                     displayContactDetails(contactDetails, senderDetailsDisplay);
+                    _syncBookingNotifyCheckboxes(selectedCustomerDetails);
                 } else if (b2b2cType === 'CONSIGNEE') {
                     receiverNameInput.value = contactDetails.NAME || '';
                     destPincodeInput.value = contactDetails.PINCODE || '';
@@ -1036,6 +1064,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (type === 'sender') {
                 selectedContacts.sender = contact;
                 originPincodeInput.value = contact.PINCODE || '';
+                _syncBookingNotifyCheckboxes(selectedCustomerDetails);
             } else {
                 selectedContacts.receiver = contact;
                 destPincodeInput.value = contact.PINCODE || '';
@@ -1169,7 +1198,10 @@ document.addEventListener('DOMContentLoaded', () => {
             resultsElement.classList.add('hidden');
             currentResults = [];
 
-            if (type === 'sender') selectedContacts.sender = null;
+            if (type === 'sender') {
+                selectedContacts.sender = null;
+                _syncBookingNotifyCheckboxes(selectedCustomerDetails);
+            }
             if (type === 'receiver') {
                 selectedContacts.receiver = null;
                 populateModeDropdown(null);
