@@ -788,15 +788,15 @@ const VaultSuppliers = (() => {
         document.getElementById("suppNewBillBtn").onclick = () => {
             if (typeof VaultPurchases !== 'undefined' && typeof VaultPurchases.openAddPane === 'function') {
                 VaultPurchases.openAddPane(code);
-            } else if (typeof VaultPage !== 'undefined' && typeof VaultPage.loadTile === 'function') {
-                VaultPage.loadTile('purchase-bills');
+            } else if (typeof VaultPage !== 'undefined' && typeof VaultPage.activateTile === 'function') {
+                VaultPage.activateTile('purchase-bills');
             }
         };
 
         document.getElementById("suppNewPaymentBtn").onclick = () => {
             if (typeof VaultPayments !== 'undefined' && typeof VaultPayments.openAddPane === 'function') {
-                if (typeof VaultPage !== 'undefined' && typeof VaultPage.selectTile === 'function') {
-                    VaultPage.selectTile('payments').then(() => {
+                if (typeof VaultPage !== 'undefined' && typeof VaultPage.activateTile === 'function') {
+                    VaultPage.activateTile('payments').then(() => {
                         setTimeout(() => VaultPayments.openAddPane(code), 100);
                     });
                 } else {
@@ -810,8 +810,8 @@ const VaultSuppliers = (() => {
         document.getElementById("suppNewDnBtn").onclick = () => {
             if (typeof VaultDebitNotes !== 'undefined' && typeof VaultDebitNotes.openAddPane === 'function') {
                 VaultDebitNotes.openAddPane(code);
-            } else if (typeof VaultPage !== 'undefined' && typeof VaultPage.loadTile === 'function') {
-                VaultPage.loadTile('debit-notes');
+            } else if (typeof VaultPage !== 'undefined' && typeof VaultPage.activateTile === 'function') {
+                VaultPage.activateTile('debit-notes');
             }
         };
 

@@ -80,7 +80,7 @@ const VaultTaxes = (() => {
             _renderList();
 
             // Do not auto-select on load — show empty placeholder until user selects
-            _activeItem = null;
+            _activeTax = null;
             VaultPage.showDetail(false);
         } catch (err) {
             console.error("[VaultTaxes.load error]", err);

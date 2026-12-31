@@ -579,8 +579,9 @@ const VaultSalesInvoices = (() => {
             if (isBatch) {
                 // Route through /api/unbillInvoice which resets orders and voids ledger
                 await callApi("/api/unbillInvoice", {
-                    invoice_id: docNo,
-                    reason: reason.trim()
+                    inv_number: docNo,
+                    invoice_id: batchId,
+                    branch: (_activeInvoice && _activeInvoice.branch_code) || ""
                 }, "POST");
             } else {
                 // Route through double-entry ledger transaction void

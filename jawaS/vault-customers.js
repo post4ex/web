@@ -753,8 +753,8 @@ const VaultCustomers = (() => {
         // Wire Action Buttons
         document.getElementById("custNewInvBtn").onclick = () => {
             if (typeof VaultSalesInvoices !== 'undefined' && typeof VaultSalesInvoices.openNewInvoicePane === 'function') {
-                if (typeof VaultPage !== 'undefined' && typeof VaultPage.selectTile === 'function') {
-                    VaultPage.selectTile('sales-invoices').then(() => {
+                if (typeof VaultPage !== 'undefined' && typeof VaultPage.activateTile === 'function') {
+                    VaultPage.activateTile('sales-invoices').then(() => {
                         setTimeout(() => VaultSalesInvoices.openNewInvoicePane(cust.code), 100);
                     });
                 } else {
@@ -767,8 +767,8 @@ const VaultCustomers = (() => {
 
         document.getElementById("custNewReceiptBtn").onclick = () => {
             if (typeof VaultReceipts !== 'undefined' && typeof VaultReceipts.openAddPane === 'function') {
-                if (typeof VaultPage !== 'undefined' && typeof VaultPage.selectTile === 'function') {
-                    VaultPage.selectTile('receipts').then(() => {
+                if (typeof VaultPage !== 'undefined' && typeof VaultPage.activateTile === 'function') {
+                    VaultPage.activateTile('receipts').then(() => {
                         setTimeout(() => VaultReceipts.openAddPane(cust.code), 100);
                     });
                 } else {

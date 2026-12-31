@@ -2555,7 +2555,7 @@ const VaultBilling = (() => {
             if (window.showNotification) showNotification('Please select an invoice or batch first', 'warning');
             return;
         }
-        const inv = _consolidated.find(x => x.key === _currentKey);
+        const inv = _consolidated.find(x => x.CONSOLIDATION_KEY === _currentKey);
         if (!inv) return;
         const shipments = _sortShipmentsByDate(_all.filter(s => _key(s)?.key === _currentKey));
         const b2b = _b2bMap.get(inv.CODE);
@@ -2568,7 +2568,7 @@ const VaultBilling = (() => {
             if (window.showNotification) showNotification('Please select an invoice or batch first', 'warning');
             return;
         }
-        const inv = _consolidated.find(x => x.key === _currentKey);
+        const inv = _consolidated.find(x => x.CONSOLIDATION_KEY === _currentKey);
         if (!inv) return;
         const shipments = _sortShipmentsByDate(_all.filter(s => _key(s)?.key === _currentKey));
         const b2b = _b2bMap.get(inv.CODE);

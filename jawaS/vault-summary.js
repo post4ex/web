@@ -577,7 +577,6 @@ const VaultSummary = (() => {
                 allCat.classList.add('selected', 'bg-blue-100', 'border-blue-300', 'text-blue-700');
                 allCat.classList.remove('border-transparent');
             }
-            showReports();
         } else if (_activeView === 'bank-recon') {
             _showBankRecon();
         } else if (_activeView === 'bulk-import') {

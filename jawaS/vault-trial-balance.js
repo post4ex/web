@@ -138,7 +138,7 @@ const VaultTrialBalance = (() => {
                             <button type="button" class="tb-preset-btn px-2.5 py-1 text-[11px] rounded bg-gray-100 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 font-medium transition" data-preset="all">All Time</button>
                             <button type="button" class="tb-preset-btn px-2.5 py-1 text-[11px] rounded bg-gray-100 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 font-medium transition" data-preset="today">Today</button>
                             <button type="button" class="tb-preset-btn px-2.5 py-1 text-[11px] rounded bg-gray-100 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 font-medium transition" data-preset="this_month">This Month</button>
-                            <button type="button" class="tb-preset-btn px-2.5 py-1 text-[11px] rounded bg-gray-100 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 font-medium transition" data-preset="fy_26_27">FY 2026-27</button>
+                            <button type="button" class="tb-preset-btn px-2.5 py-1 text-[11px] rounded bg-gray-100 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 font-medium transition" data-preset="fy_26_27">Current FY</button>
                             <button type="button" class="tb-preset-btn px-2.5 py-1 text-[11px] rounded bg-gray-100 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 font-medium transition" data-preset="last_month">Last Month</button>
                         </div>
                     </div>
@@ -227,8 +227,9 @@ const VaultTrialBalance = (() => {
                         startInput.value = `${y}-${m}-01`;
                         endInput.value = todayStr;
                     } else if (preset === 'fy_26_27') {
-                        startInput.value = '2026-04-01';
-                        endInput.value = '2027-03-31';
+                        const fyStart = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+                        startInput.value = `${fyStart}-04-01`;
+                        endInput.value = `${fyStart + 1}-03-31`;
                     } else if (preset === 'last_month') {
                         const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
                         const lastDayPrev = new Date(now.getFullYear(), now.getMonth(), 0);
@@ -810,8 +811,8 @@ const VaultTrialBalance = (() => {
         const coaTile = document.querySelector('.tile[data-tile="chart-of-accounts"]');
         if (coaTile) {
             coaTile.click();
-        } else if (typeof VaultPage !== 'undefined' && VaultPage.openTile) {
-            VaultPage.openTile('chart-of-accounts');
+        } else if (typeof VaultPage !== 'undefined' && VaultPage.activateTile) {
+            VaultPage.activateTile('chart-of-accounts');
         }
     }
 
