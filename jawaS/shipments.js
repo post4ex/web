@@ -1833,7 +1833,7 @@ function renderDocumentCenter(order) {
     });
     h += `</div>`;
 
-    if (!window._labelLayout) window._labelLayout = '2up-landscape';
+    if (!window._labelLayout) window._labelLayout = '4up-portrait';
     const curLayout = window._labelLayout;
     const isPortrait = curLayout === '4up-portrait';
 

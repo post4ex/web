@@ -1375,11 +1375,28 @@ document.addEventListener('DOMContentLoaded', () => {
     window.boPrintAll = (ref) => {
         const p = _boGetParts(ref); if (!p) return;
         const pieces = p.boxes.length > 0 ? p.boxes.length : (p.order.PIECS || 1);
+        const layout = window._labelLayout || '4up-portrait';
+        const isPortrait = layout === '4up-portrait';
         const pageStyle = `<style>
-            @page label-page{size:A4 landscape;margin:8mm;}
+            @page label-page{size:A4 ${isPortrait?'portrait':'landscape'};margin:8mm;}
             @page doc-page{size:A4 portrait;margin:8mm;}
-            .label-wrapper{width:49%;max-width:49%!important;border:1px solid #000!important;box-shadow:none!important;margin:0;padding:0;box-sizing:border-box;page-break-inside:avoid;height:192mm!important;display:flex;flex-direction:column;overflow:hidden;}
-            .label-section{display:flex;flex-wrap:wrap;justify-content:space-between;align-content:flex-start;page:label-page;}
+            .label-wrapper{width:${isPortrait?'48.5%':'49%'};max-width:${isPortrait?'48.5%':'49%'}!important;border:1px solid #000!important;box-shadow:none!important;margin:0;padding:0;box-sizing:border-box;page-break-inside:avoid;height:${isPortrait?'136mm':'192mm'}!important;display:flex;flex-direction:column;overflow:hidden;}
+            ${isPortrait ? `
+            .label-logo{font-size:13px!important;}
+            .label-cell{padding:2px 4px!important;font-size:10px!important;}
+            .label-row:nth-child(1) .label-cell{font-size:10px!important;}
+            .label-row:nth-child(2) .label-cell{font-size:11px!important;}
+            .font-xxl{font-size:18px!important;}
+            .label-header-sm{font-size:8px!important;}
+            .barcode-container{padding:2px 6px!important;}
+            .barcode-container svg{height:55px!important;width:100%!important;}
+            .barcode-number{font-size:12px!important;letter-spacing:1px!important;}
+            .label-table td,.label-table th{padding:1px 3px!important;font-size:9px!important;}
+            .consignee-details div:nth-child(2){font-size:20px!important;}
+            .consignee-details div:nth-child(3){font-size:14px!important;}
+            .consignee-details div:nth-child(4){font-size:14px!important;}
+            ` : ''}
+            .label-section{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;align-content:flex-start;row-gap:${isPortrait?'6mm':'0'};column-gap:0;page:label-page;}
             .receipt-wrapper,.ps-wrapper{page-break-before:always;break-before:always;page:doc-page;}</style>`;
         let labelHtml = pageStyle + getLabelStyles() + '<div class="label-section">';
         if (p.boxes.length > 0) {
@@ -1401,7 +1418,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const p = _boGetParts(ref); if (!p) return;
         if (type === 'label') {
             const pieces = p.boxes.length > 0 ? p.boxes.length : (p.order.PIECS || 1);
-            const pageStyle = `<style>@page{size:A4 landscape;margin:8mm;}body{display:flex;flex-wrap:wrap;justify-content:space-between;align-content:flex-start;gap:0;}.label-wrapper{width:49%;max-width:49%!important;border:1px solid #000!important;box-shadow:none!important;margin:0;padding:0;box-sizing:border-box;page-break-inside:avoid;height:192mm!important;display:flex;flex-direction:column;overflow:hidden;}</style>`;
+            const layout = window._labelLayout || '4up-portrait';
+            const isPortrait = layout === '4up-portrait';
+            const pageStyle = `<style>@page{size:A4 ${isPortrait?'portrait':'landscape'};margin:8mm;}body{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;align-content:flex-start;row-gap:${isPortrait?'6mm':'0'};column-gap:0;margin:0;padding:0;}.label-wrapper{width:${isPortrait?'48.5%':'49%'};max-width:${isPortrait?'48.5%':'49%'}!important;border:1px solid #000!important;box-shadow:none!important;margin:0;padding:0;box-sizing:border-box;page-break-inside:avoid;height:${isPortrait?'136mm':'192mm'}!important;display:flex;flex-direction:column;overflow:hidden;}${isPortrait ? `.label-logo{font-size:13px!important;}.label-cell{padding:2px 4px!important;font-size:10px!important;}.label-row:nth-child(1) .label-cell{font-size:10px!important;}.label-row:nth-child(2) .label-cell{font-size:11px!important;}.font-xxl{font-size:18px!important;}.label-header-sm{font-size:8px!important;}.barcode-container{padding:2px 6px!important;}.barcode-container svg{height:55px!important;width:100%!important;}.barcode-number{font-size:12px!important;letter-spacing:1px!important;}.label-table td,.label-table th{padding:1px 3px!important;font-size:9px!important;}.consignee-details div:nth-child(2){font-size:20px!important;}.consignee-details div:nth-child(3){font-size:14px!important;}.consignee-details div:nth-child(4){font-size:14px!important;}` : ''}</style>`;
             let html = pageStyle + getLabelStyles();
             if (p.boxes.length > 0) {
                 for (let i = 0; i < pieces; i++) { html += buildLabel(p.order, p.cnor, p.cnee, p.prods, p.boxes, { type:'box', index:i }); }
