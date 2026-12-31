@@ -518,7 +518,7 @@
                                             <span class="text-xs sm:text-sm text-gray-700 whitespace-nowrap">Client</span>
                                         </label>
                                         <label class="inline-flex items-center gap-1 cursor-pointer">
-                                            <input id="opt_groups" type="checkbox" name="booking_options" value="groups" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500" checked>
+                                            <input id="opt_groups" type="checkbox" name="booking_options" value="groups" class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
                                             <span class="text-xs sm:text-sm text-gray-700 whitespace-nowrap">Groups</span>
                                         </label>
                                     </div>
@@ -1129,17 +1129,21 @@
                 if (cb.checked) doxCb.checked = false;
             }));
             topayCb.addEventListener('change', () => {
-                if (topayCb.checked) {
+                if (typeof window._syncBookingNotifyCheckboxes === 'function') {
+                    window._syncBookingNotifyCheckboxes();
+                } else {
                     const fz = document.getElementById('opt_fright_zero');
                     const ce = document.getElementById('opt_consignee');
-                    if (fz) fz.checked = false;
-                    if (ce) ce.checked = true;
+                    if (fz) fz.checked = !topayCb.checked;
+                    if (ce) ce.checked = topayCb.checked || codCb.checked;
                 }
             });
             codCb.addEventListener('change', () => {
-                if (codCb.checked) {
+                if (typeof window._syncBookingNotifyCheckboxes === 'function') {
+                    window._syncBookingNotifyCheckboxes();
+                } else {
                     const ce = document.getElementById('opt_consignee');
-                    if (ce) ce.checked = true;
+                    if (ce) ce.checked = topayCb.checked || codCb.checked;
                 }
             });
 

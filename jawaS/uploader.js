@@ -8,6 +8,7 @@
 // --- Data Maps (keyed objects + lookup Maps, same pattern as shipments.js) ---
 let ordersData    = {};   // REFERENCE → order record
 let b2b2cMap      = new Map(); // UID → B2B2C record
+let b2bMap        = new Map(); // CODE → B2B record
 let productMap    = new Map(); // REFERENCE → [products]
 let uploadsMap    = new Map(); // REFERENCE → [uploads]
 let allOrdersList = [];   // sorted array for filter/render — rebuilt on each data load
@@ -82,9 +83,13 @@ function processAppData(detail) {
     ordersData = data.ORDERS || {};
 
     // Build lookup Maps
-    b2b2cMap.clear(); productMap.clear(); uploadsMap.clear();
+    b2b2cMap.clear(); b2bMap.clear(); productMap.clear(); uploadsMap.clear();
 
     Object.values(data.B2B2C || {}).forEach(c => b2b2cMap.set(c.UID, c));
+    Object.values(data.B2B || {}).forEach(c => {
+        const k = String(c?.CODE || '').trim().toUpperCase();
+        if (k) b2bMap.set(k, c);
+    });
 
     Object.values(data.PRODUCTS || {}).forEach(p => {
 const r = p.REFERENCE; if (!r) return;
@@ -606,6 +611,33 @@ orderList.addEventListener('click', (e) => {
     
     const ref = li.dataset.orderRef;
     selectedOrder = ordersData[ref] || null;
+    {
+        const optClient = document.getElementById('up-opt-client');
+        const optGroups = document.getElementById('up-opt-groups');
+        if (!selectedOrder) {
+            if (optGroups) optGroups.checked = false;
+            if (optClient) optClient.checked = false;
+        } else {
+            const client = b2bMap.get(String(selectedOrder.CODE || '').trim().toUpperCase());
+            const raw = client?.WP_GROUP;
+            let hasGroup = false;
+            if (Array.isArray(raw)) {
+                hasGroup = raw.some(v => String(v || '').trim().length > 0);
+            } else if (raw) {
+                const s = String(raw).trim();
+                if (s && s !== '[]' && s !== 'null' && s !== 'undefined') {
+                    if (s.startsWith('[')) {
+                        try { const p = JSON.parse(s); hasGroup = Array.isArray(p) && p.some(v => String(v || '').trim().length > 0); }
+                        catch { hasGroup = s.split(',').some(v => v.trim().length > 0); }
+                    } else {
+                        hasGroup = s.split(',').some(v => v.trim().length > 0);
+                    }
+                }
+            }
+            if (optGroups) optGroups.checked = hasGroup;
+            if (optClient) optClient.checked = !hasGroup;
+        }
+    }
     
     if (selectedOrder) {
 console.log("Selected Order:", selectedOrder);

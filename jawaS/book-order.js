@@ -837,9 +837,69 @@ document.addEventListener('DOMContentLoaded', () => {
         productTypeSelect.value = 'INV';
     }
 
+    function _hasWpGroup(val) {
+        if (!val) return false;
+        if (Array.isArray(val)) return val.some(v => String(v || '').trim().length > 0);
+        const s = String(val).trim();
+        if (!s || s === '[]' || s === 'null' || s === 'undefined') return false;
+        if (s.startsWith('[')) {
+            try {
+                const parsed = JSON.parse(s);
+                return Array.isArray(parsed) && parsed.some(v => String(v || '').trim().length > 0);
+            } catch { /* fall through */ }
+        }
+        return s.split(',').some(v => v.trim().length > 0);
+    }
+
+    function _isOrderDateOlderThanOneDay(dateStr) {
+        const val = String(dateStr || '').trim();
+        if (!val) return false;
+        const d = new Date(val + 'T00:00:00');
+        if (isNaN(d.getTime())) return false;
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return (today - d) > 86400000;
+    }
+
+    function _syncBookingNotifyCheckboxes(client) {
+        const targetClient  = client !== undefined ? client : selectedCustomerDetails;
+        const optFrightZero = document.getElementById('opt_fright_zero');
+        const optConsignor  = document.getElementById('opt_consignor');
+        const optConsignee  = document.getElementById('opt_consignee');
+        const optClient     = document.getElementById('opt_client');
+        const optGroups     = document.getElementById('opt_groups');
+
+        if (_isOrderDateOlderThanOneDay(orderDateInput?.value)) {
+            if (optFrightZero) optFrightZero.checked = false;
+            if (optConsignor)  optConsignor.checked  = false;
+            if (optConsignee)  optConsignee.checked  = false;
+            if (optClient)     optClient.checked     = false;
+            if (optGroups)     optGroups.checked     = false;
+            return;
+        }
+
+        const isTopay = !!document.getElementById('payment_topay')?.checked;
+        const isCod   = !!document.getElementById('payment_cod')?.checked;
+
+        if (optFrightZero) optFrightZero.checked = !isTopay;
+        if (optConsignor)  optConsignor.checked  = true;
+        if (optConsignee)  optConsignee.checked  = isTopay || isCod;
+
+        if (!targetClient || !targetClient.CODE) {
+            if (optGroups) optGroups.checked = false;
+            if (optClient) optClient.checked = false;
+            return;
+        }
+        const hasGroup = _hasWpGroup(targetClient.WP_GROUP);
+        if (optGroups) optGroups.checked = hasGroup;
+        if (optClient) optClient.checked = !hasGroup;
+    }
+    window._syncBookingNotifyCheckboxes = _syncBookingNotifyCheckboxes;
+
     function handleCustomerSelectionChange() {
         const selectedCustomerCode = customerNameSelect.value;
         selectedCustomerDetails = appData.B2B?.[selectedCustomerCode] || {};
+        _syncBookingNotifyCheckboxes(selectedCustomerDetails);
 
         // Default product fill
         productNameInput.value = selectedCustomerDetails.PRODUCT || '';
@@ -1632,6 +1692,11 @@ function renderLastBooked(ref) {
     ['order_date', 'carrier_select', 'awb', 'sender_name', 'origin_pincode', 'receiver_name', 'dest_pincode', 'transport_type'].forEach(id => {
         document.getElementById(id)?.addEventListener('input', updateDisplayTables);
     });
+    if (orderDateInput) {
+        const _onOrderDateChange = () => _syncBookingNotifyCheckboxes(selectedCustomerDetails);
+        orderDateInput.addEventListener('change', _onOrderDateChange);
+        orderDateInput.addEventListener('input', _onOrderDateChange);
+    }
 
     // AWB pattern validation — warns user if AWB doesn't match selected carrier/weight/mode
     // Does NOT block submission — informational only

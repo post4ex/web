@@ -73,11 +73,11 @@ function _buildUploaderModalHTML() {
                         <span style="font-size:0.875rem;color:#374151;white-space:nowrap;">Consignee</span>
                     </label>
                     <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;cursor:pointer;">
-                        <input id="mu-opt-client" type="checkbox" checked style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
+                        <input id="mu-opt-client" type="checkbox" style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
                         <span style="font-size:0.875rem;color:#374151;white-space:nowrap;">Client</span>
                     </label>
                     <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;cursor:pointer;">
-                        <input id="mu-opt-groups" type="checkbox" checked style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
+                        <input id="mu-opt-groups" type="checkbox" style="height:16px;width:16px;margin:0;accent-color:#2563eb;cursor:pointer;flex-shrink:0;">
                         <span style="font-size:0.875rem;color:#374151;white-space:nowrap;">Groups</span>
                     </label>
                     <label style="display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;cursor:pointer;">
@@ -224,6 +224,11 @@ function processAppData(detail) {
     b2b2cMap.clear(); productMap.clear(); uploadsMap.clear();
 
     Object.values(data.B2B2C || {}).forEach(c => b2b2cMap.set(c.UID, c));
+    window._muB2bMap = new Map();
+    Object.values(data.B2B || {}).forEach(c => {
+        const k = String(c?.CODE || '').trim().toUpperCase();
+        if (k) window._muB2bMap.set(k, c);
+    });
 
     Object.values(data.PRODUCTS || {}).forEach(p => {
         const r = p.REFERENCE; if (!r) return;
@@ -1110,6 +1115,33 @@ window.miniUploader = {
         if (!ref) return;
         this.currentRef = ref;
         selectedOrder = ordersData[ref] || null;
+        {
+            const optClient = document.getElementById('mu-opt-client');
+            const optGroups = document.getElementById('mu-opt-groups');
+            if (!selectedOrder) {
+                if (optGroups) optGroups.checked = false;
+                if (optClient) optClient.checked = false;
+            } else {
+                const client = window._muB2bMap?.get(String(selectedOrder.CODE || '').trim().toUpperCase());
+                const raw = client?.WP_GROUP;
+                let hasGroup = false;
+                if (Array.isArray(raw)) {
+                    hasGroup = raw.some(v => String(v || '').trim().length > 0);
+                } else if (raw) {
+                    const s = String(raw).trim();
+                    if (s && s !== '[]' && s !== 'null' && s !== 'undefined') {
+                        if (s.startsWith('[')) {
+                            try { const p = JSON.parse(s); hasGroup = Array.isArray(p) && p.some(v => String(v || '').trim().length > 0); }
+                            catch { hasGroup = s.split(',').some(v => v.trim().length > 0); }
+                        } else {
+                            hasGroup = s.split(',').some(v => v.trim().length > 0);
+                        }
+                    }
+                }
+                if (optGroups) optGroups.checked = hasGroup;
+                if (optClient) optClient.checked = !hasGroup;
+            }
+        }
         if (selectedOrder) {
             renderDynamicInputs();
             updateStatus(`Ready. Uploading for: ${selectedOrder.AWB_NUMBER || ref}`);
