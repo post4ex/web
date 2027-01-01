@@ -18,6 +18,22 @@
             'Arrived at Destination Hub',
             'Transit Delay'
         ],
+        'OffLoad': [
+            'Offloaded — Space / Capacity Full',
+            'Offloaded — Weight / Payload Limit',
+            'Offloaded — Connection / Cutoff Missed',
+            'Offloaded — Vehicle / Aircraft Breakdown',
+            'Offloaded — Packaging / Cargo Damaged',
+            'Offloaded — Repacking / Relabeling Required',
+            'Offloaded — Docs / E-Way Bill Hold',
+            'Offloaded — Security / X-Ray Hold',
+            'Offloaded — Customs / Regulatory Hold',
+            'Offloaded — Misrouted / Wrong Bay',
+            'Offloaded — Weather / Operational Delay',
+            'Offloaded — Partial / Short-Landed Pieces',
+            'Offloaded — Shipper / Admin Recall',
+            'Offloaded — Awaiting Next Dispatch'
+        ],
         'Out for Delivery': [
             'Loaded on Delivery Vehicle',
             'Out for Delivery (Attempt 1)',
@@ -94,12 +110,32 @@
             'Space Confirmed',
             'Awaiting Handover to Hub'
         ],
+        'Out for Pickup': [
+            'Pickup Executive Assigned',
+            'Out for Pickup — En Route to Shipper',
+            'Out for Pickup (Attempt 1)',
+            'Out for Pickup (Re-attempt)',
+            'Arriving at Shipper Location',
+            'Arrived at Shipper Premises',
+            'Out for Pickup — Delayed En Route',
+            'At Shipper — Waiting for Docs / Packing',
+            'Loading Consignment',
+            'Order Pickup Successful — Picked Up / Handed Over'
+        ],
         'Order Pickup': [
             'Pickup Scheduled',
             'En Route to Pickup',
             'Pickup Rescheduled',
-            'Pickup Attempted (Failed)',
-            'Picked Up / Received'
+            'Order Pickup Failed — Attempted',
+            'Order Pickup Failed — Pickup Delayed',
+            'Order Pickup Failed — Shipment Not Ready',
+            'Order Pickup Failed — Docs / Invoice Pending',
+            'Order Pickup Failed — Shipper Premises Closed',
+            'Order Pickup Failed — Shipper Phone Unreachable',
+            'Order Pickup Failed — Vehicle Capacity Full',
+            'Order Pickup Failed — Window / Cutoff Missed',
+            'Order Pickup Failed — Cancelled by Shipper',
+            'Order Pickup Successful — Picked Up / Received'
         ]
     };
 
@@ -170,12 +206,14 @@
                         <label class="block text-xs font-semibold text-gray-600 mb-1 uppercase tracking-wide">Primary Status <span class="text-red-500">*</span></label>
                         <select id="usm-status-select" required onchange="UpdateStatusModal.onPrimaryChange(this.value)" class="w-full text-sm bg-white border border-gray-300 rounded-md px-3 py-2 text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors outline-none">
                             <option value="In Transit">In Transit</option>
+                            <option value="OffLoad">OffLoad</option>
                             <option value="Out for Delivery">Out for Delivery</option>
                             <option value="Delivered">Delivered</option>
                             <option value="Delivery Exception">Delivery Exception</option>
                             <option value="RTO Initiated">RTO Initiated</option>
                             <option value="Order Booked">Order Booked</option>
                             <option value="Order Pickup">Order Pickup</option>
+                            <option value="Out for Pickup">Out for Pickup</option>
                         </select>
                     </div>
 
@@ -373,12 +411,14 @@
             } else {
                 statusSelect.innerHTML = `
                     <option value="In Transit">In Transit</option>
+                    <option value="OffLoad">OffLoad</option>
                     <option value="Out for Delivery">Out for Delivery</option>
                     <option value="Delivered">Delivered</option>
                     <option value="Delivery Exception">Delivery Exception</option>
                     <option value="RTO Initiated">RTO Initiated</option>
                     <option value="Order Booked">Order Booked</option>
                     <option value="Order Pickup">Order Pickup</option>
+                    <option value="Out for Pickup">Out for Pickup</option>
                 `;
             }
 
